@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, createElement } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useMirror } from '../context';
@@ -70,12 +70,12 @@ function renderSection(
   const contentLines = lines.slice(contentStart, contentEnd);
   const content = contentLines.join('\n').trim();
 
-  const Heading = `h${Math.min(section.level, 6)}` as keyof JSX.IntrinsicElements;
+  const headingTag = `h${Math.min(section.level, 6)}`;
 
   return (
     <div key={section.id} id={`section-${section.id}`} className="group relative">
       <SectionMeta section={section} />
-      <Heading>{section.title}</Heading>
+      {createElement(headingTag, null, section.title)}
       {content && (
         <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
       )}

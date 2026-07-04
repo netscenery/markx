@@ -3,12 +3,15 @@ import { useMirror } from '../context';
 import type { MirrorJSON } from '../types';
 
 export function FileLoader() {
-  const { loadMirror } = useMirror();
+  const { loadMirror, openFile, serverMode, loading, error: ctxError } = useMirror();
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [pathInput, setPathInput] = useState('');
   const mirrorInputRef = useRef<HTMLInputElement>(null);
   const mdInputRef = useRef<HTMLInputElement>(null);
   const [pendingMirror, setPendingMirror] = useState<MirrorJSON | null>(null);
+
+  const displayError = ctxError || error;
 
   const handleMirrorFile = useCallback(
     (file: File) => {
@@ -78,6 +81,24 @@ export function FileLoader() {
     [loadMirror, handleMirrorFile]
   );
 
+  const handlePathSubmit = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      const trimmed = pathInput.trim();
+      if (!trimmed) return;
+      openFile(trimmed);
+    },
+    [pathInput, openFile]
+  );
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-zinc-500 dark:text-zinc-400">Loading...</div>
+      </div>
+    );
+  }
+
   return (
     <div
       onDragOver={e => { e.preventDefault(); setDragging(true); }}
@@ -94,12 +115,30 @@ export function FileLoader() {
           MarkX Viewer
         </h1>
         <p className="text-zinc-500 dark:text-zinc-400">
-          Drop files here or use the buttons below
+          {serverMode === 'server'
+            ? 'Enter a file path or drop files to view'
+            : 'Drop files here or use the buttons below'}
         </p>
       </div>
 
-      {!pendingMirror ? (
-        <div>
+      {serverMode === 'server' ? (
+        <form onSubmit={handlePathSubmit} className="w-full max-w-md flex gap-2">
+          <input
+            type="text"
+            value={pathInput}
+            onChange={e => setPathInput(e.target.value)}
+            placeholder="/path/to/file.md"
+            className="flex-1 px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <button
+            type="submit"
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium shrink-0"
+          >
+            Open
+          </button>
+        </form>
+      ) : !pendingMirror ? (
+        <div className="flex gap-3">
           <input
             ref={mirrorInputRef}
             type="file"
@@ -135,36 +174,14 @@ export function FileLoader() {
         </div>
       )}
 
-      <button
-        onClick={async () => {
-          setError(null);
-          try {
-            const [mirrorRes, mdRes] = await Promise.all([
-              fetch('/example.mirror.json'),
-              fetch('/example.md'),
-            ]);
-            if (!mirrorRes.ok || !mdRes.ok) {
-              setError('Example files not found in public/');
-              return;
-            }
-            const mirror = await mirrorRes.json() as MirrorJSON;
-            const md = await mdRes.text();
-            loadMirror(mirror, md);
-          } catch {
-            setError('Failed to load example files');
-          }
-        }}
-        className="px-4 py-2 border border-zinc-300 dark:border-zinc-600 text-zinc-600 dark:text-zinc-300 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-sm"
-      >
-        Load Example
-      </button>
-
-      {error && (
-        <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+      {displayError && (
+        <p className="text-sm text-red-600 dark:text-red-400">{displayError}</p>
       )}
 
       <p className="text-xs text-zinc-400 dark:text-zinc-500">
-        Tip: drop both .json and .md files together for one-step loading
+        {serverMode === 'server'
+          ? 'Supports .md and .mx files'
+          : 'Tip: drop both .json and .md files together for one-step loading'}
       </p>
     </div>
   );
