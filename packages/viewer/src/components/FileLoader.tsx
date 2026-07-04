@@ -6,7 +6,7 @@ export function FileLoader() {
   const { loadMirror, openFile, serverMode, loading, error: ctxError } = useMirror();
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [pathInput, setPathInput] = useState('');
+  const pathInputRef = useRef<HTMLInputElement>(null);
   const mirrorInputRef = useRef<HTMLInputElement>(null);
   const mdInputRef = useRef<HTMLInputElement>(null);
   const [pendingMirror, setPendingMirror] = useState<MirrorJSON | null>(null);
@@ -81,15 +81,12 @@ export function FileLoader() {
     [loadMirror, handleMirrorFile]
   );
 
-  const handlePathSubmit = useCallback(
-    (e: React.FormEvent) => {
-      e.preventDefault();
-      const trimmed = pathInput.trim();
-      if (!trimmed) return;
-      openFile(trimmed);
-    },
-    [pathInput, openFile]
-  );
+  const handlePathSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = pathInputRef.current?.value.trim() ?? '';
+    if (!trimmed) return;
+    openFile(trimmed);
+  };
 
   if (loading) {
     return (
@@ -124,9 +121,8 @@ export function FileLoader() {
       {serverMode === 'server' ? (
         <form onSubmit={handlePathSubmit} className="w-full max-w-md flex gap-2">
           <input
+            ref={pathInputRef}
             type="text"
-            value={pathInput}
-            onChange={e => setPathInput(e.target.value)}
             placeholder="/path/to/file.md"
             className="flex-1 px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
