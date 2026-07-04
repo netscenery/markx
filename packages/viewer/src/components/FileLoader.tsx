@@ -81,10 +81,15 @@ export function FileLoader() {
     [loadMirror, handleMirrorFile]
   );
 
-  const handlePathSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = pathInputRef.current?.value.trim() ?? '';
-    if (!trimmed) return;
+  const handleOpen = () => {
+    const val = pathInputRef.current?.value ?? '';
+    console.log('[MarkX] Open clicked, value:', JSON.stringify(val));
+    const trimmed = val.trim();
+    if (!trimmed) {
+      setError('Please enter a file path');
+      return;
+    }
+    setError(null);
     openFile(trimmed);
   };
 
@@ -119,20 +124,22 @@ export function FileLoader() {
       </div>
 
       {serverMode === 'server' ? (
-        <form onSubmit={handlePathSubmit} className="w-full max-w-md flex gap-2">
+        <div className="w-full max-w-md flex gap-2">
           <input
             ref={pathInputRef}
             type="text"
             placeholder="/path/to/file.md"
+            onKeyDown={e => e.key === 'Enter' && handleOpen()}
             className="flex-1 px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
           <button
-            type="submit"
+            type="button"
+            onClick={handleOpen}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium shrink-0"
           >
             Open
           </button>
-        </form>
+        </div>
       ) : !pendingMirror ? (
         <div className="flex gap-3">
           <input
