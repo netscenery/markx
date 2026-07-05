@@ -3,15 +3,28 @@ import { useMirror } from '../context';
 import type { MirrorJSON } from '../types';
 
 export function FileLoader() {
-  const { loadMirror, openFile, serverMode, loading, error: ctxError } = useMirror();
+  const { loadMirror, openFile, openFileContent, serverMode, loading, error: ctxError } = useMirror();
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const pathInputRef = useRef<HTMLInputElement>(null);
+  const filePickerRef = useRef<HTMLInputElement>(null);
   const mirrorInputRef = useRef<HTMLInputElement>(null);
   const mdInputRef = useRef<HTMLInputElement>(null);
   const [pendingMirror, setPendingMirror] = useState<MirrorJSON | null>(null);
+  const [pathInput, setPathInput] = useState('');
 
   const displayError = ctxError || error;
+
+  const handleFilePicked = useCallback(
+    (file: File) => {
+      setError(null);
+      const reader = new FileReader();
+      reader.onload = () => {
+        openFileContent(reader.result as string, file.name);
+      };
+      reader.readAsText(file);
+    },
+    [openFileContent]
+  );
 
   const handleMirrorFile = useCallback(
     (file: File) => {
@@ -54,6 +67,17 @@ export function FileLoader() {
       e.preventDefault();
       setDragging(false);
       const files = Array.from(e.dataTransfer.files);
+
+      if (serverMode === 'server') {
+        const mdFile = files.find(f =>
+          f.name.endsWith('.md') || f.name.endsWith('.mx') || f.name.endsWith('.markdown')
+        );
+        if (mdFile) {
+          handleFilePicked(mdFile);
+          return;
+        }
+      }
+
       const jsonFile = files.find(f => f.name.endsWith('.json'));
       const mdFile = files.find(f => f.name.endsWith('.md') || f.name.endsWith('.mx'));
 
@@ -75,22 +99,18 @@ export function FileLoader() {
       } else if (jsonFile) {
         handleMirrorFile(jsonFile);
       } else {
-        setError('Drop a .mirror.json file (and optionally a .md file)');
+        setError(serverMode === 'server'
+          ? 'Drop a .md or .mx file to view'
+          : 'Drop a .mirror.json file (and optionally a .md file)');
       }
     },
-    [loadMirror, handleMirrorFile]
+    [serverMode, loadMirror, handleMirrorFile, handleFilePicked]
   );
 
-  const handleOpen = () => {
-    const val = pathInputRef.current?.value ?? '';
-    console.log('[MarkX] Open clicked, value:', JSON.stringify(val));
-    const trimmed = val.trim();
-    if (!trimmed) {
-      setError('Please enter a file path');
-      return;
-    }
+  const handlePathSubmit = () => {
+    if (!pathInput.trim()) return;
     setError(null);
-    openFile(trimmed);
+    openFile(pathInput.trim());
   };
 
   if (loading) {
@@ -118,27 +138,54 @@ export function FileLoader() {
         </h1>
         <p className="text-zinc-500 dark:text-zinc-400">
           {serverMode === 'server'
-            ? 'Enter a file path or drop files to view'
+            ? 'Open a .md or .mx file to view its structure'
             : 'Drop files here or use the buttons below'}
         </p>
       </div>
 
       {serverMode === 'server' ? (
-        <div className="w-full max-w-md flex gap-2">
+        <div className="flex flex-col items-center gap-4 w-full max-w-md">
           <input
-            ref={pathInputRef}
-            type="text"
-            placeholder="/path/to/file.md"
-            onKeyDown={e => e.key === 'Enter' && handleOpen()}
-            className="flex-1 px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            ref={filePickerRef}
+            type="file"
+            accept=".md,.mx,.markdown"
+            className="hidden"
+            onChange={e => {
+              if (e.target.files?.[0]) handleFilePicked(e.target.files[0]);
+              e.target.value = '';
+            }}
           />
           <button
             type="button"
-            onClick={handleOpen}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium shrink-0"
+            onClick={() => filePickerRef.current?.click()}
+            className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
           >
-            Open
+            Open File...
           </button>
+
+          <div className="flex items-center gap-3 w-full">
+            <div className="flex-1 h-px bg-zinc-300 dark:bg-zinc-700" />
+            <span className="text-xs text-zinc-400 dark:text-zinc-500">or enter server path</span>
+            <div className="flex-1 h-px bg-zinc-300 dark:bg-zinc-700" />
+          </div>
+
+          <div className="w-full flex gap-2">
+            <input
+              type="text"
+              value={pathInput}
+              onChange={e => setPathInput(e.target.value)}
+              placeholder="/path/to/file.md"
+              onKeyDown={e => e.key === 'Enter' && handlePathSubmit()}
+              className="flex-1 px-3 py-2 border border-zinc-300 dark:border-zinc-600 rounded-lg bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            <button
+              type="button"
+              onClick={handlePathSubmit}
+              className="px-4 py-2 bg-zinc-600 text-white rounded-lg hover:bg-zinc-700 transition-colors text-sm font-medium shrink-0"
+            >
+              Go
+            </button>
+          </div>
         </div>
       ) : !pendingMirror ? (
         <div className="flex gap-3">
@@ -183,7 +230,7 @@ export function FileLoader() {
 
       <p className="text-xs text-zinc-400 dark:text-zinc-500">
         {serverMode === 'server'
-          ? 'Supports .md and .mx files'
+          ? 'Supports .md and .mx files — drag & drop also works'
           : 'Tip: drop both .json and .md files together for one-step loading'}
       </p>
     </div>

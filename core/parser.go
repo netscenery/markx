@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"time"
 
 	"github.com/yuin/goldmark"
@@ -41,6 +42,8 @@ func Parse(source []byte, filePath string, opts ...ParseOption) (*MirrorJSON, er
 		),
 	)
 
+	source = blankOutFrontmatter(source)
+
 	reader := text.NewReader(source)
 	doc := md.Parser().Parse(reader)
 
@@ -80,4 +83,27 @@ func documentTitle(sections []Section, filePath string) string {
 		return sections[0].Title
 	}
 	return filePath
+}
+
+func blankOutFrontmatter(source []byte) []byte {
+	if !bytes.HasPrefix(source, []byte("---")) {
+		return source
+	}
+	rest := source[3:]
+	idx := bytes.Index(rest, []byte("\n---"))
+	if idx < 0 {
+		return source
+	}
+	end := 3 + idx + 4 // past the closing "---"
+	if end < len(source) && source[end] == '\n' {
+		end++
+	}
+	result := make([]byte, len(source))
+	copy(result, source)
+	for i := 0; i < end; i++ {
+		if result[i] != '\n' {
+			result[i] = ' '
+		}
+	}
+	return result
 }

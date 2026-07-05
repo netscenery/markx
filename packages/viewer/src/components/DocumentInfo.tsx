@@ -1,7 +1,21 @@
+import { useRef, useCallback } from 'react';
 import { useMirror } from '../context';
 
 export function DocumentInfo() {
-  const { mirror } = useMirror();
+  const { mirror, openFileContent, serverMode } = useMirror();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFilePicked = useCallback(
+    (file: File) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        openFileContent(reader.result as string, file.name);
+      };
+      reader.readAsText(file);
+    },
+    [openFileContent]
+  );
+
   if (!mirror) return null;
 
   const { document: doc } = mirror;
@@ -14,9 +28,31 @@ export function DocumentInfo() {
 
   return (
     <div className="p-3">
-      <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-2 px-2">
-        Document
-      </h2>
+      <div className="flex items-center justify-between mb-2 px-2">
+        <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+          Document
+        </h2>
+        {serverMode === 'server' && (
+          <>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".md,.mx,.markdown"
+              className="hidden"
+              onChange={e => {
+                if (e.target.files?.[0]) handleFilePicked(e.target.files[0]);
+                e.target.value = '';
+              }}
+            />
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300"
+            >
+              Open...
+            </button>
+          </>
+        )}
+      </div>
       <div className="px-2 space-y-1 text-sm">
         <div className="font-medium text-zinc-900 dark:text-zinc-100 truncate" title={doc.title}>
           {doc.title || doc.path}

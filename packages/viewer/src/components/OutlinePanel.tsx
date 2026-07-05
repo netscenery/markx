@@ -14,7 +14,12 @@ export function OutlinePanel() {
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  function renderTree(sections: Section[]) {
+  const docTitle = roots.length === 1 ? roots[0] : null;
+  const topLevel = docTitle
+    ? docTitle.child_ids.map(id => sectionMap.get(id)).filter((c): c is Section => c !== undefined)
+    : roots;
+
+  function renderTree(sections: Section[], baseLevel: number) {
     return (
       <ul className="space-y-0.5">
         {sections.map(s => {
@@ -22,6 +27,7 @@ export function OutlinePanel() {
             .map(id => sectionMap.get(id))
             .filter((c): c is Section => c !== undefined);
           const isActive = s.id === activeSectionId;
+          const indent = s.level - baseLevel;
 
           return (
             <li key={s.id}>
@@ -32,13 +38,12 @@ export function OutlinePanel() {
                     ? 'bg-blue-100 text-blue-900 dark:bg-blue-900/30 dark:text-blue-200 font-medium'
                     : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 }`}
-                style={{ paddingLeft: `${(s.level - 1) * 12 + 8}px` }}
+                style={{ paddingLeft: `${indent * 12 + 8}px` }}
                 title={s.title}
               >
-                <span className="text-zinc-400 dark:text-zinc-600 mr-1.5 text-xs font-mono">{s.number}</span>
                 {s.title || '(untitled)'}
               </button>
-              {children.length > 0 && renderTree(children)}
+              {children.length > 0 && renderTree(children, baseLevel)}
             </li>
           );
         })}
@@ -51,7 +56,20 @@ export function OutlinePanel() {
       <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-2 px-2">
         Outline
       </h2>
-      {renderTree(roots)}
+      {docTitle && (
+        <button
+          onClick={() => scrollToSection(docTitle.id)}
+          className={`w-full text-left px-2 py-1.5 rounded text-sm font-medium truncate mb-1 transition-colors ${
+            docTitle.id === activeSectionId
+              ? 'bg-blue-100 text-blue-900 dark:bg-blue-900/30 dark:text-blue-200'
+              : 'text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+          }`}
+          title={docTitle.title}
+        >
+          {docTitle.title}
+        </button>
+      )}
+      {renderTree(topLevel, topLevel.length > 0 ? topLevel[0].level : 1)}
     </nav>
   );
 }

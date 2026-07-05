@@ -35,6 +35,19 @@ export async function parseFile(filePath: string): Promise<ParseResult> {
   return await res.json();
 }
 
+export async function parseContent(content: string, filename: string): Promise<ParseResult> {
+  const res = await fetch(`${BASE}/api/parse-content`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content, filename }),
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(err || `Failed to parse: ${res.status}`);
+  }
+  return await res.json();
+}
+
 export async function listFiles(dir: string): Promise<string[]> {
   const res = await fetch(`${BASE}/api/files?dir=${encodeURIComponent(dir)}`);
   if (!res.ok) throw new Error('Failed to list files');

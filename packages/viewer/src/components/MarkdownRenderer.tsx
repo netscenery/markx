@@ -1,8 +1,56 @@
-import { useEffect, useRef, useCallback, createElement } from 'react';
+import { useEffect, useRef, useCallback, createElement, useState, isValidElement } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import mermaid from 'mermaid';
 import { useMirror } from '../context';
 import type { Section } from '../types';
+
+mermaid.initialize({ startOnLoad: false, theme: 'default' });
+
+let mermaidCounter = 0;
+
+const markdownComponents = {
+  code({ className, children }: { className?: string; children?: React.ReactNode }) {
+    if (className === 'language-mermaid') {
+      return <MermaidBlock chart={String(children).trimEnd()} />;
+    }
+    return <code className={className}>{children}</code>;
+  },
+  pre({ children }: { children?: React.ReactNode }) {
+    const child = children as React.ReactElement;
+    if (isValidElement(child) && child.type !== 'code') {
+      return <>{children}</>;
+    }
+    return <pre>{children}</pre>;
+  },
+};
+
+function MermaidBlock({ chart }: { chart: string }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [svg, setSvg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const id = `mermaid-${++mermaidCounter}`;
+    mermaid.render(id, chart).then(
+      (result) => { if (!cancelled) setSvg(result.svg); },
+      (err) => { if (!cancelled) setError(String(err)); }
+    );
+    return () => { cancelled = true; };
+  }, [chart]);
+
+  if (error) {
+    return (
+      <pre className="text-red-600 text-sm bg-red-50 dark:bg-red-950 p-4 rounded">
+        <code>{chart}</code>
+        <div className="mt-2 text-xs text-red-400">{error}</div>
+      </pre>
+    );
+  }
+  if (!svg) return null;
+  return <div ref={containerRef} className="my-4" dangerouslySetInnerHTML={{ __html: svg }} />;
+}
 
 export function MarkdownRenderer() {
   const { mirror, markdown, setActiveSectionId } = useMirror();
@@ -73,26 +121,16 @@ function renderSection(
   const headingTag = `h${Math.min(section.level, 6)}`;
 
   return (
-    <div key={section.id} id={`section-${section.id}`} className="group relative">
-      <SectionMeta section={section} />
+    <div key={section.id} id={`section-${section.id}`}>
       {createElement(headingTag, null, section.title)}
       {content && (
-        <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          components={markdownComponents}
+        >{content}</ReactMarkdown>
       )}
       {children.map(c => renderSection(c, sectionMap, markdown))}
     </div>
   );
 }
 
-function SectionMeta({ section }: { section: Section }) {
-  return (
-    <div className="absolute right-0 top-0 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-      <div className="bg-zinc-800 text-zinc-200 dark:bg-zinc-700 rounded-lg px-3 py-2 text-xs font-mono shadow-lg whitespace-nowrap">
-        <div><span className="text-zinc-400">id:</span> {section.id}</div>
-        <div><span className="text-zinc-400">fp:</span> {section.fingerprint}</div>
-        <div><span className="text-zinc-400">hash:</span> {section.content_hash.slice(0, 20)}…</div>
-        <div><span className="text-zinc-400">level:</span> {section.level}</div>
-      </div>
-    </div>
-  );
-}

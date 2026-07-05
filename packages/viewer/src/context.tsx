@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
 import type { MirrorJSON } from './types';
-import { getServerInfo, parseFile, type ServerInfo } from './api';
+import { getServerInfo, parseFile, parseContent, type ServerInfo } from './api';
 
 interface MirrorContextValue {
   mirror: MirrorJSON | null;
@@ -13,6 +13,7 @@ interface MirrorContextValue {
   setActiveSectionId: (id: string | null) => void;
   loadMirror: (mirror: MirrorJSON, markdown: string, path?: string) => void;
   openFile: (path: string) => Promise<void>;
+  openFileContent: (content: string, filename: string) => Promise<void>;
 }
 
 const MirrorContext = createContext<MirrorContextValue | null>(null);
@@ -47,6 +48,19 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     }
   }, [loadMirror]);
 
+  const openFileContent = useCallback(async (content: string, filename: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await parseContent(content, filename);
+      loadMirror(result.mirror, result.markdown, filename);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to parse file');
+    } finally {
+      setLoading(false);
+    }
+  }, [loadMirror]);
+
   useEffect(() => {
     getServerInfo().then((info: ServerInfo) => {
       setServerMode(info.mode);
@@ -59,7 +73,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
   return (
     <MirrorContext.Provider value={{
       mirror, markdown, filePath, serverMode, loading, error,
-      activeSectionId, setActiveSectionId, loadMirror, openFile,
+      activeSectionId, setActiveSectionId, loadMirror, openFile, openFileContent,
     }}>
       {children}
     </MirrorContext.Provider>

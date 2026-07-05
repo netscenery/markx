@@ -104,6 +104,47 @@ var serveCmd = &cobra.Command{
 			})
 		})
 
+		mux.HandleFunc("/api/parse-content", func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost {
+				http.Error(w, "POST required", http.StatusMethodNotAllowed)
+				return
+			}
+			var req struct {
+				Content  string `json:"content"`
+				Filename string `json:"filename"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				http.Error(w, "invalid request body", http.StatusBadRequest)
+				return
+			}
+			if req.Content == "" {
+				http.Error(w, "content is required", http.StatusBadRequest)
+				return
+			}
+			if req.Filename == "" {
+				req.Filename = "untitled.md"
+			}
+
+			source := []byte(req.Content)
+			var mirror *core.MirrorJSON
+			var parseErr error
+			if strings.HasSuffix(req.Filename, ".mx") || core.IsMXFile(source) {
+				mirror, parseErr = core.ParseMX(source, req.Filename)
+			} else {
+				mirror, parseErr = core.Parse(source, req.Filename)
+			}
+			if parseErr != nil {
+				http.Error(w, fmt.Sprintf("parsing: %v", parseErr), http.StatusInternalServerError)
+				return
+			}
+
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(map[string]interface{}{
+				"mirror":   mirror,
+				"markdown": req.Content,
+			})
+		})
+
 		mux.HandleFunc("/api/files", func(w http.ResponseWriter, r *http.Request) {
 			dir := r.URL.Query().Get("dir")
 			if dir == "" {

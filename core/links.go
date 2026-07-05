@@ -23,6 +23,9 @@ func buildLinks(doc ast.Node, sections []Section, blocks []Block, source []byte,
 		blocks:   blocks,
 	}
 	lb.walk(doc)
+	if lb.links == nil {
+		return []Link{}
+	}
 	return lb.links
 }
 
