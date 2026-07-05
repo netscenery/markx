@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix ../../packages/viewer run dev",
+    "build": "npm --prefix ../../packages/viewer run build && rm -rf dist && cp -r ../../packages/viewer/dist dist"
+  }
+}

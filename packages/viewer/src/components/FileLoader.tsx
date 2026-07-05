@@ -1,5 +1,6 @@
 import { useCallback, useState, useRef } from 'react';
 import { useMirror } from '../context';
+import { openNativeFileDialog } from '../api';
 import type { MirrorJSON } from '../types';
 
 export function FileLoader() {
@@ -134,16 +135,35 @@ export function FileLoader() {
     >
       <div className="text-center">
         <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100 mb-2">
-          MarkX Viewer
+          MarkX{serverMode === 'desktop' ? '' : ' Viewer'}
         </h1>
         <p className="text-zinc-500 dark:text-zinc-400">
-          {serverMode === 'server'
-            ? 'Open a .md or .mx file to view its structure'
-            : 'Drop files here or use the buttons below'}
+          {serverMode === 'desktop'
+            ? 'Open a Markdown file to get started'
+            : serverMode === 'server'
+              ? 'Open a .md or .mx file to view its structure'
+              : 'Drop files here or use the buttons below'}
         </p>
       </div>
 
-      {serverMode === 'server' ? (
+      {serverMode === 'desktop' ? (
+        <div className="flex flex-col items-center gap-4">
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                const path = await openNativeFileDialog();
+                if (path) openFile(path);
+              } catch (e) {
+                setError(e instanceof Error ? e.message : 'Failed to open file dialog');
+              }
+            }}
+            className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+          >
+            Open File...
+          </button>
+        </div>
+      ) : serverMode === 'server' ? (
         <div className="flex flex-col items-center gap-4 w-full max-w-md">
           <input
             ref={filePickerRef}
@@ -229,9 +249,11 @@ export function FileLoader() {
       )}
 
       <p className="text-xs text-zinc-400 dark:text-zinc-500">
-        {serverMode === 'server'
-          ? 'Supports .md and .mx files — drag & drop also works'
-          : 'Tip: drop both .json and .md files together for one-step loading'}
+        {serverMode === 'desktop'
+          ? 'Supports .md and .mx files'
+          : serverMode === 'server'
+            ? 'Supports .md and .mx files — drag & drop also works'
+            : 'Tip: drop both .json and .md files together for one-step loading'}
       </p>
     </div>
   );

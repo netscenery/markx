@@ -5,6 +5,7 @@ import { OutlinePanel } from './components/OutlinePanel';
 import { DiagnosticPanel } from './components/DiagnosticPanel';
 import { MarkdownRenderer } from './components/MarkdownRenderer';
 import { DocumentInfo } from './components/DocumentInfo';
+import { LinkPanel } from './components/LinkPanel';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
@@ -48,6 +49,9 @@ function ViewerLayout() {
         </div>
         <div className="border-t border-zinc-200 dark:border-zinc-800">
           <DiagnosticPanel />
+        </div>
+        <div className="border-t border-zinc-200 dark:border-zinc-800">
+          <LinkPanel />
         </div>
       </aside>
       <main className="flex-1 min-w-0 overflow-y-auto">

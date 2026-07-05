@@ -7,12 +7,33 @@ export interface ParseResult {
 
 export interface ServerInfo {
   file?: string;
-  mode: 'server' | 'static';
+  mode: 'server' | 'static' | 'desktop';
+}
+
+declare global {
+  interface Window {
+    go?: {
+      main: {
+        App: {
+          ParseFile: (path: string) => Promise<ParseResult>;
+          ParseContent: (content: string, filename: string) => Promise<ParseResult>;
+          OpenFileDialog: () => Promise<string>;
+        };
+      };
+    };
+  }
+}
+
+function isWails(): boolean {
+  return !!window.go?.main?.App;
 }
 
 const BASE = '';
 
 export async function getServerInfo(): Promise<ServerInfo> {
+  if (isWails()) {
+    return { mode: 'desktop' };
+  }
   try {
     const res = await fetch(`${BASE}/api/info`);
     if (!res.ok) throw new Error();
@@ -23,6 +44,9 @@ export async function getServerInfo(): Promise<ServerInfo> {
 }
 
 export async function parseFile(filePath: string): Promise<ParseResult> {
+  if (isWails()) {
+    return window.go!.main.App.ParseFile(filePath);
+  }
   const res = await fetch(`${BASE}/api/parse`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -36,6 +60,9 @@ export async function parseFile(filePath: string): Promise<ParseResult> {
 }
 
 export async function parseContent(content: string, filename: string): Promise<ParseResult> {
+  if (isWails()) {
+    return window.go!.main.App.ParseContent(content, filename);
+  }
   const res = await fetch(`${BASE}/api/parse-content`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -46,6 +73,11 @@ export async function parseContent(content: string, filename: string): Promise<P
     throw new Error(err || `Failed to parse: ${res.status}`);
   }
   return await res.json();
+}
+
+export async function openNativeFileDialog(): Promise<string> {
+  if (!isWails()) throw new Error('Native dialog only available in desktop mode');
+  return window.go!.main.App.OpenFileDialog();
 }
 
 export async function listFiles(dir: string): Promise<string[]> {

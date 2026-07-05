@@ -19,6 +19,7 @@ import (
 var (
 	servePort    int
 	serveNoBuild bool
+	serveRoot    string
 )
 
 var serveCmd = &cobra.Command{
@@ -28,10 +29,25 @@ var serveCmd = &cobra.Command{
 	Args:  cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		var initialFile string
+		allowedRoot, err := filepath.Abs(serveRoot)
+		if err != nil {
+			return fmt.Errorf("resolving serve root: %w", err)
+		}
+		allowedRoot, err = filepath.EvalSymlinks(allowedRoot)
+		if err != nil {
+			return fmt.Errorf("resolving serve root: %w", err)
+		}
 		if len(args) > 0 {
 			absPath, err := filepath.Abs(args[0])
 			if err != nil {
 				return fmt.Errorf("resolving path: %w", err)
+			}
+			absPath, err = filepath.EvalSymlinks(absPath)
+			if err != nil {
+				return fmt.Errorf("resolving path: %w", err)
+			}
+			if err := ensureWithinRoot(absPath, allowedRoot); err != nil {
+				return err
 			}
 			if _, err := os.Stat(absPath); err != nil {
 				return fmt.Errorf("file not found: %s", absPath)
@@ -68,9 +84,9 @@ var serveCmd = &cobra.Command{
 				return
 			}
 
-			absPath, err := filepath.Abs(req.Path)
+			absPath, err := resolveServePath(req.Path, allowedRoot)
 			if err != nil {
-				http.Error(w, fmt.Sprintf("invalid path: %v", err), http.StatusBadRequest)
+				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
 
@@ -87,8 +103,10 @@ var serveCmd = &cobra.Command{
 			}
 
 			var mirror *core.MirrorJSON
+			viewerMarkdown := source
 			if strings.HasSuffix(absPath, ".mx") || core.IsMXFile(source) {
 				mirror, err = core.ParseMX(source, absPath, opts...)
+				viewerMarkdown = core.StripMXMarkers(source)
 			} else {
 				mirror, err = core.Parse(source, absPath, opts...)
 			}
@@ -100,7 +118,7 @@ var serveCmd = &cobra.Command{
 			w.Header().Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(map[string]interface{}{
 				"mirror":   mirror,
-				"markdown": string(source),
+				"markdown": string(viewerMarkdown),
 			})
 		})
 
@@ -128,8 +146,10 @@ var serveCmd = &cobra.Command{
 			source := []byte(req.Content)
 			var mirror *core.MirrorJSON
 			var parseErr error
+			viewerMarkdown := source
 			if strings.HasSuffix(req.Filename, ".mx") || core.IsMXFile(source) {
 				mirror, parseErr = core.ParseMX(source, req.Filename)
+				viewerMarkdown = core.StripMXMarkers(source)
 			} else {
 				mirror, parseErr = core.Parse(source, req.Filename)
 			}
@@ -141,7 +161,7 @@ var serveCmd = &cobra.Command{
 			w.Header().Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(map[string]interface{}{
 				"mirror":   mirror,
-				"markdown": req.Content,
+				"markdown": string(viewerMarkdown),
 			})
 		})
 
@@ -150,9 +170,9 @@ var serveCmd = &cobra.Command{
 			if dir == "" {
 				dir = "."
 			}
-			absDir, err := filepath.Abs(dir)
+			absDir, err := resolveServePath(dir, allowedRoot)
 			if err != nil {
-				http.Error(w, "invalid directory", http.StatusBadRequest)
+				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
 
@@ -180,7 +200,7 @@ var serveCmd = &cobra.Command{
 
 		mux.Handle("/", http.FileServer(http.Dir(viewerDir)))
 
-		listener, err := net.Listen("tcp", fmt.Sprintf(":%d", servePort))
+		listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", servePort))
 		if err != nil {
 			return fmt.Errorf("binding port %d: %w", servePort, err)
 		}
@@ -188,6 +208,7 @@ var serveCmd = &cobra.Command{
 
 		url := fmt.Sprintf("http://localhost:%d", actualPort)
 		fmt.Fprintf(os.Stderr, "MarkX Viewer running at %s\n", url)
+		fmt.Fprintf(os.Stderr, "Serving files under %s\n", allowedRoot)
 		if initialFile != "" {
 			fmt.Fprintf(os.Stderr, "Opening %s\n", initialFile)
 		}
@@ -196,6 +217,39 @@ var serveCmd = &cobra.Command{
 
 		return http.Serve(listener, mux)
 	},
+}
+
+func resolveServePath(path string, root string) (string, error) {
+	if path == "" {
+		path = "."
+	}
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", fmt.Errorf("invalid serve root: %w", err)
+	}
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return "", fmt.Errorf("invalid path: %w", err)
+	}
+	absPath, err = filepath.EvalSymlinks(absPath)
+	if err != nil {
+		return "", fmt.Errorf("invalid path: %w", err)
+	}
+	if err := ensureWithinRoot(absPath, root); err != nil {
+		return "", err
+	}
+	return absPath, nil
+}
+
+func ensureWithinRoot(absPath string, root string) error {
+	rel, err := filepath.Rel(root, absPath)
+	if err != nil {
+		return fmt.Errorf("path is outside serve root")
+	}
+	if rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) || filepath.IsAbs(rel) {
+		return fmt.Errorf("path is outside serve root")
+	}
+	return nil
 }
 
 func findViewerDist() (string, error) {
@@ -261,5 +315,6 @@ func openBrowser(url string) {
 func init() {
 	serveCmd.Flags().IntVarP(&servePort, "port", "p", 3000, "port to listen on")
 	serveCmd.Flags().BoolVar(&serveNoBuild, "no-build", false, "don't auto-build viewer if dist/ missing")
+	serveCmd.Flags().StringVar(&serveRoot, "root", ".", "root directory that the viewer may read")
 	rootCmd.AddCommand(serveCmd)
 }
