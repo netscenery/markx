@@ -1,8 +1,9 @@
 import { useRef, useCallback } from 'react';
 import { useMirror } from '../context';
+import { openNativeFileDialog } from '../api';
 
 export function DocumentInfo() {
-  const { mirror, openFileContent, serverMode } = useMirror();
+  const { mirror, openFile, openFileContent, serverMode } = useMirror();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFilePicked = useCallback(
@@ -15,6 +16,11 @@ export function DocumentInfo() {
     },
     [openFileContent]
   );
+
+  const handleDesktopOpen = useCallback(async () => {
+    const path = await openNativeFileDialog();
+    if (path) openFile(path);
+  }, [openFile]);
 
   if (!mirror) return null;
 
@@ -32,7 +38,14 @@ export function DocumentInfo() {
         <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
           Document
         </h2>
-        {serverMode === 'server' && (
+        {serverMode === 'desktop' ? (
+          <button
+            onClick={handleDesktopOpen}
+            className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300"
+          >
+            Open...
+          </button>
+        ) : serverMode === 'server' && (
           <>
             <input
               ref={fileInputRef}

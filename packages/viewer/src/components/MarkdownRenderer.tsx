@@ -86,11 +86,28 @@ export function MarkdownRenderer() {
   if (!mirror) return null;
 
   const roots = mirror.sections.filter(s => !s.parent_id);
+  const firstSectionLine = roots.length > 0
+    ? Math.min(...roots.map(s => s.heading_range.start_line))
+    : null;
+  const preHeadingContent = firstSectionLine && firstSectionLine > 1
+    ? markdown.split('\n').slice(0, firstSectionLine - 1).join('\n').trim()
+    : '';
 
   return (
     <div ref={containerRef} className="prose prose-zinc dark:prose-invert max-w-none px-8 py-6">
+      {roots.length === 0 && renderMarkdown(markdown)}
+      {preHeadingContent && renderMarkdown(preHeadingContent)}
       {roots.map(s => renderSection(s, sectionMap, markdown))}
     </div>
+  );
+}
+
+function renderMarkdown(content: string) {
+  return (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      components={markdownComponents}
+    >{content}</ReactMarkdown>
   );
 }
 
@@ -123,14 +140,8 @@ function renderSection(
   return (
     <div key={section.id} id={`section-${section.id}`}>
       {createElement(headingTag, null, section.title)}
-      {content && (
-        <ReactMarkdown
-          remarkPlugins={[remarkGfm]}
-          components={markdownComponents}
-        >{content}</ReactMarkdown>
-      )}
+      {content && renderMarkdown(content)}
       {children.map(c => renderSection(c, sectionMap, markdown))}
     </div>
   );
 }
-

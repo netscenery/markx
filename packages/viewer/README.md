@@ -1,32 +1,38 @@
-# React + TypeScript + Vite
+# MarkX Viewer
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Read-only React viewer for MarkX Mirror JSON and Markdown source.
 
-Currently, two official plugins are available:
+## Modes
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Static mode: load a `.mirror.json` file, then load its matching `.md` or `.mx` source file.
+- Server mode: run `markx serve` and open `.md`, `.mx`, or `.markdown` files through the local parser API.
+- Desktop mode: Wails app shell that opens local Markdown files with native file dialogs.
 
-## React Compiler
+## Development
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev
+npm run build
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Server Usage
+
+From the repository root:
+
+```bash
+go run ./cmd/markx serve examples/design.md
+```
+
+The server binds to `127.0.0.1` and only reads files under the configured root directory. Use `--root` when opening files outside the current working directory:
+
+```bash
+go run ./cmd/markx serve --root /path/to/docs /path/to/docs/design.md
+```
+
+## Viewer Features
+
+- Renders Markdown content using Mirror JSON section ranges.
+- Shows document metadata, outline, diagnostics, and explicit links.
+- Highlights the active section while scrolling.
+- Supports `.mx` input by rendering clean Markdown with MarkX ID markers stripped.

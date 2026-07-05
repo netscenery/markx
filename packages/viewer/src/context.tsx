@@ -6,7 +6,7 @@ interface MirrorContextValue {
   mirror: MirrorJSON | null;
   markdown: string;
   filePath: string | null;
-  serverMode: 'server' | 'static';
+  serverMode: 'server' | 'static' | 'desktop';
   loading: boolean;
   error: string | null;
   activeSectionId: string | null;
@@ -22,7 +22,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
   const [mirror, setMirror] = useState<MirrorJSON | null>(null);
   const [markdown, setMarkdown] = useState('');
   const [filePath, setFilePath] = useState<string | null>(null);
-  const [serverMode, setServerMode] = useState<'server' | 'static'>('static');
+  const [serverMode, setServerMode] = useState<'server' | 'static' | 'desktop'>('static');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "markx",
+  "outputfilename": "markx",
+  "frontend:install": "npm --prefix ../../packages/viewer install",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "esengine"
+  },
+  "info": {
+    "productName": "MarkX",
+    "comments": "MarkX — deterministic Markdown document viewer, built on Wails."
+  }
+}
