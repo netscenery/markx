@@ -4,7 +4,7 @@ import { openNativeFileDialog } from '../api';
 import type { MirrorJSON } from '../types';
 
 export function FileLoader() {
-  const { loadMirror, openFile, openFileContent, serverMode, loading, error: ctxError } = useMirror();
+  const { loadMirror, newDocument, openFile, openFileContent, serverMode, loading, error: ctxError } = useMirror();
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const filePickerRef = useRef<HTMLInputElement>(null);
@@ -150,6 +150,13 @@ export function FileLoader() {
         <div className="flex flex-col items-center gap-4">
           <button
             type="button"
+            onClick={() => newDocument()}
+            className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+          >
+            New Document
+          </button>
+          <button
+            type="button"
             onClick={async () => {
               try {
                 const path = await openNativeFileDialog();
@@ -158,13 +165,20 @@ export function FileLoader() {
                 setError(e instanceof Error ? e.message : 'Failed to open file dialog');
               }
             }}
-            className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+            className="px-6 py-2.5 bg-zinc-700 text-white rounded-lg hover:bg-zinc-800 transition-colors text-sm font-medium"
           >
             Open File...
           </button>
         </div>
       ) : serverMode === 'server' ? (
         <div className="flex flex-col items-center gap-4 w-full max-w-md">
+          <button
+            type="button"
+            onClick={() => newDocument()}
+            className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+          >
+            New Document
+          </button>
           <input
             ref={filePickerRef}
             type="file"
@@ -209,6 +223,12 @@ export function FileLoader() {
         </div>
       ) : !pendingMirror ? (
         <div className="flex gap-3">
+          <button
+            onClick={() => newDocument()}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+          >
+            New Document
+          </button>
           <input
             ref={mirrorInputRef}
             type="file"
@@ -218,7 +238,7 @@ export function FileLoader() {
           />
           <button
             onClick={() => mirrorInputRef.current?.click()}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+            className="px-4 py-2 bg-zinc-700 text-white rounded-lg hover:bg-zinc-800 transition-colors text-sm font-medium"
           >
             Load Mirror JSON
           </button>

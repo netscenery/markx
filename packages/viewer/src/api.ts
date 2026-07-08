@@ -1,8 +1,16 @@
-import type { MirrorJSON } from './types';
+import type { DiffResult, EditOperation, MirrorJSON } from './types';
 
 export interface ParseResult {
   mirror: MirrorJSON;
   markdown: string;
+}
+
+export interface EditResult extends ParseResult {
+  diff: DiffResult;
+}
+
+export interface SaveResult {
+  path: string;
 }
 
 export interface ServerInfo {
@@ -12,12 +20,18 @@ export interface ServerInfo {
 
 declare global {
   interface Window {
+    runtime?: {
+      EventsOn: (eventName: string, callback: (...data: unknown[]) => void) => () => void;
+    };
     go?: {
       main: {
         App: {
           ParseFile: (path: string) => Promise<ParseResult>;
           ParseContent: (content: string, filename: string) => Promise<ParseResult>;
+          ApplyEdits: (path: string, content: string, filename: string, operations: EditOperation[], write: boolean) => Promise<EditResult>;
           OpenFileDialog: () => Promise<string>;
+          SaveFileDialog: (defaultFilename: string) => Promise<string>;
+          SaveMarkdown: (path: string, content: string) => Promise<SaveResult>;
         };
       };
     };
@@ -75,9 +89,62 @@ export async function parseContent(content: string, filename: string): Promise<P
   return await res.json();
 }
 
+export async function applyEdits(
+  path: string | null,
+  content: string,
+  filename: string,
+  operations: EditOperation[],
+  write: boolean
+): Promise<EditResult> {
+  if (isWails()) {
+    return window.go!.main.App.ApplyEdits(path ?? '', content, filename, operations, write);
+  }
+  const res = await fetch(`${BASE}/api/apply-edits`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path, content, filename, operations, write }),
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(err || `Failed to apply edits: ${res.status}`);
+  }
+  return await res.json();
+}
+
+export async function saveMarkdown(path: string | null, content: string): Promise<SaveResult> {
+  if (isWails()) {
+    return window.go!.main.App.SaveMarkdown(path ?? '', content);
+  }
+  if (!path) {
+    const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Untitled.md';
+    a.click();
+    URL.revokeObjectURL(url);
+    return { path: 'Untitled.md' };
+  }
+  const res = await fetch(`${BASE}/api/save`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path, content }),
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(err || `Failed to save: ${res.status}`);
+  }
+  return await res.json();
+}
+
 export async function openNativeFileDialog(): Promise<string> {
   if (!isWails()) throw new Error('Native dialog only available in desktop mode');
   return window.go!.main.App.OpenFileDialog();
+}
+
+export async function openNativeSaveFileDialog(defaultFilename: string): Promise<string> {
+  if (!isWails()) throw new Error('Native save dialog only available in desktop mode');
+  return window.go!.main.App.SaveFileDialog(defaultFilename);
 }
 
 export async function listFiles(dir: string): Promise<string[]> {

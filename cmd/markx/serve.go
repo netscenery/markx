@@ -165,6 +165,104 @@ var serveCmd = &cobra.Command{
 			})
 		})
 
+		mux.HandleFunc("/api/apply-edits", func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost {
+				http.Error(w, "POST required", http.StatusMethodNotAllowed)
+				return
+			}
+			var req struct {
+				Path       string               `json:"path"`
+				Content    string               `json:"content"`
+				Filename   string               `json:"filename"`
+				Operations []core.EditOperation `json:"operations"`
+				Write      bool                 `json:"write"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				http.Error(w, "invalid request body", http.StatusBadRequest)
+				return
+			}
+			source := []byte(req.Content)
+			filePath := req.Filename
+			var absPath string
+			if req.Path != "" {
+				var err error
+				absPath, err = resolveServePath(req.Path, allowedRoot)
+				if err != nil {
+					http.Error(w, err.Error(), http.StatusBadRequest)
+					return
+				}
+				filePath = absPath
+				if len(source) == 0 {
+					source, err = os.ReadFile(absPath)
+					if err != nil {
+						http.Error(w, fmt.Sprintf("reading file: %v", err), http.StatusNotFound)
+						return
+					}
+				}
+			}
+			if filePath == "" {
+				filePath = "untitled.md"
+			}
+			if strings.HasSuffix(filePath, ".mx") || core.IsMXFile(source) {
+				source = core.StripMXMarkers(source)
+			}
+			draft, err := core.ApplyEdits(source, filePath, req.Operations)
+			if err != nil {
+				http.Error(w, fmt.Sprintf("applying edits: %v", err), http.StatusInternalServerError)
+				return
+			}
+			if req.Write {
+				if absPath == "" {
+					http.Error(w, "path is required for write", http.StatusBadRequest)
+					return
+				}
+				writeSource := draft.Source
+				if strings.HasSuffix(absPath, ".mx") {
+					writeSource = core.WriteMX(draft.Source, draft.Mirror)
+				}
+				if err := os.WriteFile(absPath, writeSource, 0644); err != nil {
+					http.Error(w, fmt.Sprintf("writing file: %v", err), http.StatusInternalServerError)
+					return
+				}
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(map[string]interface{}{
+				"mirror":   draft.Mirror,
+				"markdown": draft.Markdown,
+				"diff":     draft.Diff,
+			})
+		})
+
+		mux.HandleFunc("/api/save", func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost {
+				http.Error(w, "POST required", http.StatusMethodNotAllowed)
+				return
+			}
+			var req struct {
+				Path    string `json:"path"`
+				Content string `json:"content"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				http.Error(w, "invalid request body", http.StatusBadRequest)
+				return
+			}
+			if req.Path == "" {
+				http.Error(w, "path is required", http.StatusBadRequest)
+				return
+			}
+			absPath, err := resolveCreatableServePath(req.Path, allowedRoot)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			if err := os.WriteFile(absPath, []byte(req.Content), 0644); err != nil {
+				http.Error(w, fmt.Sprintf("writing file: %v", err), http.StatusInternalServerError)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(map[string]interface{}{"path": absPath})
+		})
+
 		mux.HandleFunc("/api/files", func(w http.ResponseWriter, r *http.Request) {
 			dir := r.URL.Query().Get("dir")
 			if dir == "" {
@@ -239,6 +337,30 @@ func resolveServePath(path string, root string) (string, error) {
 		return "", err
 	}
 	return absPath, nil
+}
+
+func resolveCreatableServePath(path string, root string) (string, error) {
+	if path == "" {
+		return "", fmt.Errorf("path is required")
+	}
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", fmt.Errorf("invalid serve root: %w", err)
+	}
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return "", fmt.Errorf("invalid path: %w", err)
+	}
+	parent := filepath.Dir(absPath)
+	resolvedParent, err := filepath.EvalSymlinks(parent)
+	if err != nil {
+		return "", fmt.Errorf("invalid parent directory: %w", err)
+	}
+	resolvedPath := filepath.Join(resolvedParent, filepath.Base(absPath))
+	if err := ensureWithinRoot(resolvedPath, root); err != nil {
+		return "", err
+	}
+	return resolvedPath, nil
 }
 
 func ensureWithinRoot(absPath string, root string) error {

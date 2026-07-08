@@ -1,12 +1,12 @@
-# MarkX Viewer
+# MarkX Editor
 
-Read-only React viewer for MarkX Mirror JSON and Markdown source.
+React viewer and lightweight structured editor for MarkX Mirror JSON and Markdown source.
 
 ## Modes
 
 - Static mode: load a `.mirror.json` file, then load its matching `.md` or `.mx` source file.
-- Server mode: run `markx serve` and open `.md`, `.mx`, or `.markdown` files through the local parser API.
-- Desktop mode: Wails app shell that opens local Markdown files with native file dialogs.
+- Server mode: run `markx serve` and open/edit `.md`, `.mx`, or `.markdown` files through the local parser and Editing API.
+- Desktop mode: Wails app shell that opens and edits local Markdown files with native file dialogs.
 
 ## Development
 
@@ -36,3 +36,10 @@ go run ./cmd/markx serve --root /path/to/docs /path/to/docs/design.md
 - Shows document metadata, outline, diagnostics, and explicit links.
 - Highlights the active section while scrolling.
 - Supports `.mx` input by rendering clean Markdown with MarkX ID markers stripped.
+
+## Editor Features
+
+- Select a section from the outline or rendered document.
+- Rename the active section.
+- Replace the active section body while preserving child sections.
+- Apply edits as an in-memory draft or save back to the source file in server/desktop mode.

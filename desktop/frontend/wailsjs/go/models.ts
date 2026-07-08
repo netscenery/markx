@@ -104,6 +104,44 @@ export namespace core {
 		    return a;
 		}
 	}
+	export class BlockChange {
+	    id: string;
+	    section_id: string;
+	    status: string;
+	    type: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new BlockChange(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.section_id = source["section_id"];
+	        this.status = source["status"];
+	        this.type = source["type"];
+	    }
+	}
+	export class DiagChange {
+	    id: string;
+	    status: string;
+	    severity: string;
+	    code: string;
+	    message: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DiagChange(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.status = source["status"];
+	        this.severity = source["severity"];
+	        this.code = source["code"];
+	        this.message = source["message"];
+	    }
+	}
 	export class Diagnostic {
 	    id: string;
 	    severity: string;
@@ -146,6 +184,175 @@ export namespace core {
 		    return a;
 		}
 	}
+	export class DiffDocRef {
+	    id: string;
+	    path: string;
+	    content_hash: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DiffDocRef(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.path = source["path"];
+	        this.content_hash = source["content_hash"];
+	    }
+	}
+	export class DiffSummary {
+	    sections_added: number;
+	    sections_removed: number;
+	    sections_changed: number;
+	    blocks_added: number;
+	    blocks_removed: number;
+	    blocks_modified: number;
+	    links_broken: number;
+	    diagnostics_new: number;
+	    diagnostics_resolved: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new DiffSummary(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sections_added = source["sections_added"];
+	        this.sections_removed = source["sections_removed"];
+	        this.sections_changed = source["sections_changed"];
+	        this.blocks_added = source["blocks_added"];
+	        this.blocks_removed = source["blocks_removed"];
+	        this.blocks_modified = source["blocks_modified"];
+	        this.links_broken = source["links_broken"];
+	        this.diagnostics_new = source["diagnostics_new"];
+	        this.diagnostics_resolved = source["diagnostics_resolved"];
+	    }
+	}
+	export class LinkChange {
+	    id: string;
+	    status: string;
+	    text?: string;
+	    href?: string;
+	    reason?: string;
+	    removed_section_id?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new LinkChange(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.status = source["status"];
+	        this.text = source["text"];
+	        this.href = source["href"];
+	        this.reason = source["reason"];
+	        this.removed_section_id = source["removed_section_id"];
+	    }
+	}
+	export class SectionSnap {
+	    title: string;
+	    number: string;
+	    parent_id: string;
+	    content_hash: string;
+	    level: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SectionSnap(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.title = source["title"];
+	        this.number = source["number"];
+	        this.parent_id = source["parent_id"];
+	        this.content_hash = source["content_hash"];
+	        this.level = source["level"];
+	    }
+	}
+	export class SectionChange {
+	    id: string;
+	    status: string;
+	    changes?: string[];
+	    old?: SectionSnap;
+	    new?: SectionSnap;
+	
+	    static createFrom(source: any = {}) {
+	        return new SectionChange(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.status = source["status"];
+	        this.changes = source["changes"];
+	        this.old = this.convertValues(source["old"], SectionSnap);
+	        this.new = this.convertValues(source["new"], SectionSnap);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class DiffResult {
+	    schema_version: number;
+	    old_document: DiffDocRef;
+	    new_document: DiffDocRef;
+	    sections: SectionChange[];
+	    blocks: BlockChange[];
+	    links: LinkChange[];
+	    diagnostics: DiagChange[];
+	    summary: DiffSummary;
+	
+	    static createFrom(source: any = {}) {
+	        return new DiffResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.schema_version = source["schema_version"];
+	        this.old_document = this.convertValues(source["old_document"], DiffDocRef);
+	        this.new_document = this.convertValues(source["new_document"], DiffDocRef);
+	        this.sections = this.convertValues(source["sections"], SectionChange);
+	        this.blocks = this.convertValues(source["blocks"], BlockChange);
+	        this.links = this.convertValues(source["links"], LinkChange);
+	        this.diagnostics = this.convertValues(source["diagnostics"], DiagChange);
+	        this.summary = this.convertValues(source["summary"], DiffSummary);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class Document {
 	    id: string;
 	    path: string;
@@ -168,6 +375,34 @@ export namespace core {
 	        this.size = source["size"];
 	        this.mtime = source["mtime"];
 	        this.indexed_at = source["indexed_at"];
+	    }
+	}
+	export class EditOperation {
+	    type: string;
+	    section_id?: string;
+	    parent_id?: string;
+	    after_section_id?: string;
+	    block_id?: string;
+	    after_block_id?: string;
+	    title?: string;
+	    content?: string;
+	    level?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new EditOperation(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.type = source["type"];
+	        this.section_id = source["section_id"];
+	        this.parent_id = source["parent_id"];
+	        this.after_section_id = source["after_section_id"];
+	        this.block_id = source["block_id"];
+	        this.after_block_id = source["after_block_id"];
+	        this.title = source["title"];
+	        this.content = source["content"];
+	        this.level = source["level"];
 	    }
 	}
 	export class LinkTarget {
@@ -232,6 +467,7 @@ export namespace core {
 		    return a;
 		}
 	}
+	
 	
 	export class Section {
 	    id: string;
@@ -337,11 +573,47 @@ export namespace core {
 	}
 	
 	
+	
+	
 
 }
 
 export namespace main {
 	
+	export class EditResult {
+	    mirror?: core.MirrorJSON;
+	    markdown: string;
+	    diff?: core.DiffResult;
+	
+	    static createFrom(source: any = {}) {
+	        return new EditResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.mirror = this.convertValues(source["mirror"], core.MirrorJSON);
+	        this.markdown = source["markdown"];
+	        this.diff = this.convertValues(source["diff"], core.DiffResult);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class ParseResult {
 	    mirror?: core.MirrorJSON;
 	    markdown: string;
@@ -373,6 +645,18 @@ export namespace main {
 		    }
 		    return a;
 		}
+	}
+	export class SaveResult {
+	    path: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SaveResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	    }
 	}
 
 }

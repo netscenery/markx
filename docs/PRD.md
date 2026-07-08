@@ -2,13 +2,17 @@
 
 ## 1. Product Summary
 
-MarkX is a deterministic Markdown document engine. It parses Markdown into a persistent Mirror JSON model, powers a structured viewer, and provides the foundation for a structured editor. AI is optional and never part of the base parser.
+MarkX is a deterministic, AI-ready Markdown editor and document engine. It parses Markdown into a persistent Mirror JSON model, powers a structured editor, and provides optional AI-assisted review workflows. AI is optional and never part of the base parser.
 
 MarkX exists for long-lived documents that change over time: design docs, product specs, research notes, standards, manuals, papers, and knowledge bases. These documents need more than Markdown rendering. They need stable sections, block identities, references, diagnostics, impact analysis, and safe editing workflows.
 
-Core principle:
+Core principles:
 
 > The base layer is fully deterministic. AI only augments semantic analysis when explicitly enabled.
+
+> MarkX must remain useful without AI. Paid AI features should enhance editing, review, and synchronization rather than compensate for weak core editor behavior.
+
+> MarkX is an editor, not an AI agent workspace. AI interactions should appear as contextual actions, comments, review suggestions, and structured edits, not as a primary chat surface.
 
 ## 2. Problem
 
@@ -30,21 +34,23 @@ MarkX solves the deterministic part first: parse Markdown into a stable mirror s
 1. Parse Markdown into a deterministic Mirror JSON model.
 2. Preserve stable identities for sections and blocks across edits.
 3. Provide a read-only structured viewer based on Mirror JSON.
-4. Provide the foundation for a structured Markdown editor.
+4. Provide a competitive structured Markdown editor that works without AI.
 5. Detect deterministic document issues such as duplicate headings, broken links, hard-coded section numbers, and unstable anchors.
 6. Keep source Markdown clean. Do not force users to write wikilinks or private syntax.
-7. Support optional semantic linking and drift verification through AI as an enhancement layer.
-8. Make single-file parsing and preview reusable by Swallow, CLIs, MCP servers, and other editors.
+7. Support internal section links, automatic heading numbering, and reference maintenance.
+8. Support optional semantic linking, AI review, and drift verification as paid enhancement layers.
+9. Make single-file parsing, editing, and preview reusable by Swallow, CLIs, MCP servers, and other editors.
 
 ## 4. Non-Goals for MVP
 
-- No full WYSIWYG editor in the first milestone.
 - No mandatory AI dependency.
+- No AI chat-first product surface. MarkX should not become an agent workspace.
 - No proprietary Markdown dialect requirement.
 - No automatic semantic rewrite of user text.
 - No attempt to replace Pandoc, CommonMark, or existing renderers.
 - No real-time multi-user collaboration in MVP.
-- No multi-document indexing in MVP. Cross-file references and `markx index` are post-MVP scope (see Section 9.1).
+- No knowledge-base workspace, graph view, or knowledge heatmap in MarkX. Those belong to Swallow.
+- No multi-document vault management in MarkX. Cross-file references may be understood, but MarkX does not own the multi-document product surface.
 
 ## 5. Product Architecture
 
@@ -52,8 +58,8 @@ MarkX solves the deterministic part first: parse Markdown into a stable mirror s
 Markdown source
   -> deterministic parser
   -> Mirror JSON
-  -> viewer / editor / CLI / integrations
-  -> optional AI semantic layer
+  -> editor / viewer / CLI / integrations
+  -> optional contextual AI review layer
 ```
 
 ### 5.1 Deterministic Parser
@@ -92,25 +98,30 @@ Mirror JSON should be:
 - Independent of any UI framework
 - Usable by non-AI tools
 
-### 5.3 Viewer
+### 5.3 Editor and Viewer
 
-The viewer renders Markdown and overlays structure from Mirror JSON.
+The editor is the primary MarkX product surface. It should provide a strong non-AI editing experience before any AI capability is enabled.
 
-MVP viewer capabilities:
+Free editor capabilities:
 
-- Render Markdown content.
+- Render and edit Markdown content.
+- Support a rendered editing surface and source Markdown mode.
 - Show document outline.
 - Highlight the current section.
 - Jump between sections.
+- Support internal section links.
+- Support optional automatic heading numbering in the rendered surface.
+- Maintain links when headings are renamed or moved where deterministic repair is possible.
+- Show broken links and structural diagnostics.
 - Show diagnostics.
 - Show explicit link targets.
-- Show section metadata for debugging.
+- Show section metadata for debugging where useful.
+
+Heading numbering follows a clean-source default: MarkX may display generated numbers during editing without rewriting Markdown. Materializing heading numbers into Markdown is a document/export setting for interoperability with other editors. Detailed rules are specified in [Heading Numbering Design](heading-numbering-design.md).
 
 ### 5.4 Editing API
 
-The Editing API provides programmatic, structure-aware operations on Mirror JSON that write back to clean Markdown. It is not a UI — it is the interface that editing consumers (AI agents, future visual editors) call.
-
-The first consumer is Swallow's AI agent, which edits documents through user conversation rather than direct human manipulation.
+The Editing API provides programmatic, structure-aware operations on Mirror JSON that write back to clean Markdown. It is not a UI. It is the interface that editor commands, review workflows, integrations, and optional AI modules call.
 
 API operations:
 
@@ -121,9 +132,28 @@ API operations:
 - Diff preview: structured diff between current mirror and draft.
 - Preserve source Markdown portability after every write-back.
 
-### 5.5 Visual Editor (Future, Scope TBD)
+### 5.5 Product Layers
 
-A visual Markdown editor built on the Editing API. Whether it ships as a lightweight demo or a full product is a future decision. Not in MVP scope.
+MarkX has two product layers:
+
+1. **Free editor layer**
+   - Local Markdown editing.
+   - Rendered/source editing modes.
+   - Document outline.
+   - Internal section links.
+   - Automatic heading numbering.
+   - Link validation and deterministic repair.
+   - Export and local file workflows.
+
+2. **Paid AI layer**
+   - AI-assisted review.
+   - Comment and annotation generation.
+   - Suggested edits with explicit accept/reject.
+   - Section-level rewrite, expansion, condensation, and style normalization.
+   - Reference drift detection for ambiguous natural-language references.
+   - Impact analysis after section changes.
+
+The paid AI layer must be additive. Core editing, navigation, linking, and deterministic diagnostics remain available without AI.
 
 ### 5.6 Optional AI Semantic Layer
 
@@ -135,7 +165,9 @@ Optional AI capabilities:
 - Link ambiguous phrases to candidate sections.
 - Verify whether a reference still holds after target content changes.
 - Build a semantic graph over sections and blocks.
-- Produce review suggestions, never silent rewrites.
+- Produce review comments and suggested edits, never silent rewrites.
+- Assist with comment-based co-review workflows.
+- Explain why a section may need updates after a referenced section changes.
 
 The AI layer should operate on small, targeted inputs:
 
@@ -144,6 +176,27 @@ reference sentence + candidate target sections -> structured JSON decision
 ```
 
 It should not require sending the full document unless explicitly requested.
+
+### 5.7 AI Interaction Model
+
+MarkX should not use a persistent AI chat panel as its primary AI interface.
+
+AI interactions should be contextual:
+
+- Select text or section → ask for review, rewrite, summarize, expand, or simplify.
+- Run document review → receive comments anchored to sections, blocks, or ranges.
+- Open diagnostics/review panel → inspect AI suggestions.
+- Accept/reject individual suggestions.
+- Apply structured edits through the Editing API.
+
+Rationale:
+
+- MarkX's product identity is an editor, not an AI agent workspace.
+- A chat panel competes for layout space and shifts the product toward agent interaction.
+- Review comments and inline suggestions fit document editing better than free-form conversation.
+- Swallow owns broad multi-document AI interaction and knowledge-base workflows.
+
+AI may still expose a command palette or contextual prompt input for a selected range, but it should be transient and anchored to the editor context.
 
 ## 6. Mirror JSON Draft Schema
 
@@ -628,19 +681,29 @@ For Swallow integration, the same structure may live under:
   references.json
 ```
 
-### 9.1 Multi-Document Indexing (Post-MVP)
+### 9.1 Multi-Document Boundary
 
-MVP focuses on single-document parsing. Multi-document Markdown indexing is planned as a post-MVP capability within MarkX:
+MVP focuses on single-document editing and parsing. MarkX may understand cross-document Markdown links, but it should not become the multi-document knowledge workspace.
 
-- `markx index docs/` scans a directory, parses each Markdown file, and builds a cross-file link index.
-- `references.json` stores resolved cross-document links (e.g. `[design](design.md#architecture)` → target section ID).
-- Cross-file diagnostics detect broken cross-document links and stale references.
+MarkX may support:
 
-This capability serves standalone MarkX users (CLI workflows, CI link-checking pipelines, MCP server scenarios). It is independent from Swallow's document graph.
+- Resolving explicit cross-document Markdown links such as `[design](design.md#architecture)` when a target file is available.
+- Emitting portable link metadata that another system can index.
+- CLI-level validation for a small set of Markdown files where useful.
+- Opening a linked Markdown file or section in the editor.
 
-**Relationship to Swallow**: Swallow has its own full-format directory scanning and document relationship graph, covering all file types. Swallow does not depend on MarkX for multi-document indexing. MarkX's role within Swallow is limited to single-file Markdown parsing and structured preview. MarkX should not import or reference Swallow internals.
+MarkX should not own:
 
-Detailed `references.json` schema and cross-file reconciliation design will be specified when this milestone begins.
+- Vault management.
+- Knowledge graph UI.
+- Knowledge heatmaps.
+- Cross-format document ingestion.
+- Project-level AI Q&A.
+- Multi-document semantic relationship exploration.
+
+**Relationship to Swallow**: Swallow is the multi-document knowledge workspace. It owns document graphing, knowledge heatmaps, cross-document search, project-level AI, and relationship exploration across formats. MarkX's role within Swallow is the structured Markdown editor and single-document engine. Swallow may embed MarkX core and open MarkX as the editing surface for Markdown documents. MarkX should not import or reference Swallow internals.
+
+If standalone CLI cross-file validation is added, it must remain a utility capability, not a full MarkX product surface that duplicates Swallow.
 
 ## 10. CLI MVP
 
@@ -653,7 +716,7 @@ markx validate docs/design.md
 markx diff old.mirror.json new.mirror.json
 ```
 
-Future commands (post-MVP, see Milestone 5):
+Future commands:
 
 ```bash
 markx index docs/
@@ -725,7 +788,16 @@ examples/
 - Show outline and diagnostics.
 - Click outline to jump to section.
 
-### Milestone 4: Editing API
+### Milestone 4: Structured Editor
+
+- Rendered editing surface and source mode.
+- Native file open/save flows.
+- Editing toolbar for headings, text, lists, quotes, code, and links.
+- Live background parsing that updates outline, diagnostics, and link metadata.
+- Internal section link insertion UI.
+- Automatic heading numbering display.
+
+### Milestone 5: Editing API
 
 - Section rename, move, insert, delete operations.
 - Block-level insert, replace, delete operations.
@@ -733,19 +805,22 @@ examples/
 - Promote draft back to source Markdown.
 - Structured diff between current and draft mirror.
 
-### Milestone 5: Multi-Document Indexing
+### Milestone 6: Cross-Document Link Utilities
 
-- `markx index` scans a directory and parses all Markdown files.
-- Build cross-file link resolution.
-- Define `references.json` schema.
-- Cross-file broken link diagnostics.
+- Resolve explicit Markdown file links where target files are available.
+- Emit portable link metadata for consumers such as Swallow.
+- Provide CLI validation for broken cross-document Markdown links.
+- Avoid building a MarkX vault or knowledge graph product surface.
 
-### Milestone 6: Optional Semantic Layer
+### Milestone 7: Optional AI Review Layer
 
 - Define semantic reference JSON.
 - Add candidate generation.
 - Add optional AI linker adapter.
 - Add semantic drift verification.
+- Add AI review comments anchored to sections, blocks, and ranges.
+- Add suggested edits with explicit accept/reject.
+- Add contextual selected-text AI commands without a persistent chat panel.
 
 ## 13. Testing Strategy
 
@@ -779,11 +854,28 @@ MarkX-specific test cases that verify structural output beyond HTML rendering:
 - Removed section with inbound links → diff reports `broken` link entries.
 - No changes → diff output is empty with all-zero summary.
 
-### 13.5 Editing API Tests (Milestone 4)
+### 13.5 Editing API Tests (Milestone 5)
 
 - Rename section via API → source Markdown updated correctly, other content untouched.
 - Draft/promote round-trip → promoted Markdown re-parses to equivalent Mirror JSON.
 - Editing API preserves source Markdown formatting (indentation, blank lines, trailing whitespace).
+
+### 13.6 Editor Tests (Milestone 4)
+
+- Rendered editor updates Mirror JSON in the background without saving.
+- Source mode changes re-parse into equivalent Mirror JSON.
+- Heading toolbar actions update outline and section metadata.
+- List editing supports entering and exiting list mode.
+- Internal section link insertion produces resolvable links.
+- Automatic heading numbering displays correct nested numbers without rewriting Markdown unless explicitly requested.
+
+### 13.7 AI Review Tests (Milestone 7)
+
+- AI review comments attach to stable section, block, or source ranges.
+- Suggested edits require explicit accept/reject.
+- Accepted suggestions apply through the Editing API and re-parse cleanly.
+- Rejected suggestions do not modify source Markdown.
+- No AI feature requires a persistent chat panel to complete the workflow.
 
 ## 14. Success Metrics
 
@@ -791,21 +883,29 @@ MarkX-specific test cases that verify structural output beyond HTML rendering:
 - Re-running parse on unchanged content produces stable output.
 - Moving a section preserves its stable ID with high confidence.
 - Viewer can navigate the document from Mirror JSON.
+- Editor can update outline, diagnostics, and links in the background without saving.
 - Diagnostics catch broken links and hard-coded section references.
 - Swallow can embed MarkX core for single-file Markdown parsing without a Node runtime.
+- AI features are contextual and review-oriented; no persistent chat-first interface is required for MarkX.
 
 ## 14. Open Questions
 
 1. How much table structure should MVP preserve?
 2. Should the viewer use MarkX-rendered HTML or an existing Markdown renderer plus overlays?
 3. What is the minimum sidecar format needed for reliable section reconciliation?
-4. When should incremental parsing be introduced? MVP uses full re-parse (sufficient for typical document sizes at CLI speed). Incremental parsing becomes relevant for real-time viewer preview and low-latency Editing API feedback. Planned strategy: compare section-level content hashes against previous Mirror JSON to identify changed sections, re-parse only those, and fall back to full re-parse when heading structure itself changes.
+4. When should incremental parsing be introduced? MVP uses full re-parse (sufficient for typical document sizes at CLI speed). Incremental parsing becomes relevant for real-time editor feedback and low-latency Editing API feedback. Planned strategy: compare section-level content hashes against previous Mirror JSON to identify changed sections, re-parse only those, and fall back to full re-parse when heading structure itself changes.
+5. What is the minimum review comment schema needed for AI and non-AI comments to share one UI?
+6. Which AI features belong in MarkX Pro versus Swallow AI when both products are present?
 
 ## 15. Product Positioning
 
-MarkX turns Markdown into a structured, persistent document model.
+MarkX turns Markdown into a structured, persistent document model and a focused document editor.
 
-It is not an AI writing tool. It is the deterministic foundation that makes AI-assisted document work safer, more inspectable, and easier to verify.
+It is not an AI agent workspace. It is the deterministic editor foundation that makes AI-assisted document review, rewriting, and synchronization safer, more inspectable, and easier to verify.
+
+MarkX should compete first as a high-quality non-AI Markdown editor for structured, long-lived documents. Paid AI capabilities should appear as contextual review comments, suggested edits, drift checks, and section-aware commands.
+
+Swallow is the multi-document knowledge workspace. MarkX is the structured Markdown editor and single-document engine that Swallow can reuse.
 
 Core belief:
 

@@ -43,6 +43,13 @@ func DeriveDiagID(docPath, code string, startByte int) string {
 	return "diag_" + strings.ToLower(encoded[:20])
 }
 
+func DeriveSemanticRefID(docPath, blockID string, startByte int) string {
+	input := fmt.Sprintf("%s/%s#%d", docPath, blockID, startByte)
+	hash := sha256.Sum256([]byte(input))
+	encoded := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(hash[:])
+	return "sref_" + strings.ToLower(encoded[:20])
+}
+
 func DeriveDocID(docPath string) string {
 	hash := sha256.Sum256([]byte(docPath))
 	encoded := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(hash[:])

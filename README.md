@@ -73,6 +73,62 @@ The first implementation target is Go core plus CLI.
 
 > Coming soon. Milestone 1 (core parser + CLI) is under active development.
 
+## Editing API
+
+MarkX exposes a structure-aware Editing API in `core.ApplyEdits`. It accepts clean Markdown source plus a list of edit operations, then returns draft Markdown, a draft Mirror JSON model, and a structured diff. The API does not write files by default.
+
+The CLI wrapper can generate a draft from JSON operations:
+
+```bash
+markx edit docs/design.md --ops edits.json --out docs/design.draft.md --diff-out draft.diff.json
+```
+
+Example operation:
+
+```json
+[
+  {
+    "type": "section.rename",
+    "section_id": "sec_...",
+    "title": "New Section Title"
+  }
+]
+```
+
+Supported operation types:
+
+- `section.rename`
+- `section.move`
+- `section.insert`
+- `section.delete`
+- `block.insert`
+- `block.replace`
+- `block.delete`
+
+Use `--in-place` to promote the draft back to the source Markdown file.
+
+## Optional Semantic Layer
+
+The semantic layer is separate from the base parser. It consumes Markdown source plus Mirror JSON and produces a semantic reference graph. The base parser never silently links ambiguous natural-language references.
+
+```bash
+markx semantic docs/design.md --out design.semantic.json
+```
+
+Use `--link` to apply the built-in deterministic heuristic linker:
+
+```bash
+markx semantic docs/design.md --link --out design.semantic.json
+```
+
+Use `--drift-from` to verify whether previously linked targets changed:
+
+```bash
+markx semantic docs/design.md --drift-from design.semantic.json
+```
+
+AI integrations can implement the `core.SemanticLinker` interface. The request shape is intentionally small: one reference, its sentence context, and candidate target sections.
+
 ## MVP Roadmap
 
 1. Parse Markdown into Mirror JSON.

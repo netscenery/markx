@@ -22,6 +22,10 @@ func Reconcile(oldMirror, newMirror *MirrorJSON) *ReconcileResult {
 
 	oldByFingerprint := make(map[string]*Section)
 	oldByTitleParent := make(map[string]*Section)
+	oldByContentHash := make(map[string]*Section)
+	oldContentHashCounts := make(map[string]int)
+	oldByTitle := make(map[string]*Section)
+	oldTitleCounts := make(map[string]int)
 	oldMatched := make(map[string]bool)
 
 	for i := range oldMirror.Sections {
@@ -30,6 +34,12 @@ func Reconcile(oldMirror, newMirror *MirrorJSON) *ReconcileResult {
 
 		key := titleParentKey(s.TitleNorm, s.ParentID, oldMirror.Sections)
 		oldByTitleParent[key] = s
+		if s.ContentHash != "" {
+			oldByContentHash[s.ContentHash] = s
+			oldContentHashCounts[s.ContentHash]++
+		}
+		oldByTitle[s.TitleNorm] = s
+		oldTitleCounts[s.TitleNorm]++
 	}
 
 	newIDMap := make(map[string]string) // new derived ID -> old stable ID
@@ -64,6 +74,40 @@ func Reconcile(oldMirror, newMirror *MirrorJSON) *ReconcileResult {
 				Status:     "matched",
 			})
 			continue
+		}
+
+		// Signal 3: unique content hash match. This preserves IDs for heading
+		// renames where section body content is otherwise unchanged.
+		if s.ContentHash != "" && oldContentHashCounts[s.ContentHash] == 1 {
+			if old, ok := oldByContentHash[s.ContentHash]; ok && !oldMatched[old.ID] {
+				newIDMap[s.ID] = old.ID
+				oldMatched[old.ID] = true
+				result.Matches = append(result.Matches, ReconcileMatch{
+					OldID:      old.ID,
+					NewID:      s.ID,
+					Confidence: 0.82,
+					Signals:    []string{"content_hash_match"},
+					Status:     "matched",
+				})
+				continue
+			}
+		}
+
+		// Signal 4: unique title match. This catches section moves where parent
+		// context changes but the heading text remains unambiguous.
+		if oldTitleCounts[s.TitleNorm] == 1 {
+			if old, ok := oldByTitle[s.TitleNorm]; ok && !oldMatched[old.ID] {
+				newIDMap[s.ID] = old.ID
+				oldMatched[old.ID] = true
+				result.Matches = append(result.Matches, ReconcileMatch{
+					OldID:      old.ID,
+					NewID:      s.ID,
+					Confidence: 0.72,
+					Signals:    []string{"unique_title_match"},
+					Status:     "matched",
+				})
+				continue
+			}
 		}
 
 		// No match — this is a new section
