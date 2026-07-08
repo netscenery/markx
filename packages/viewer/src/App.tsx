@@ -1,11 +1,12 @@
-import { Component, type ReactNode } from 'react';
+import { Component, useEffect, type ReactNode } from 'react';
 import { MirrorProvider, useMirror } from './context';
+import { openNativeFileDialog } from './api';
 import { FileLoader } from './components/FileLoader';
 import { OutlinePanel } from './components/OutlinePanel';
 import { DiagnosticPanel } from './components/DiagnosticPanel';
-import { MarkdownRenderer } from './components/MarkdownRenderer';
 import { DocumentInfo } from './components/DocumentInfo';
 import { LinkPanel } from './components/LinkPanel';
+import { DocumentWorkspace } from './components/DocumentWorkspace';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
@@ -27,37 +28,71 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
   }
 }
 
-function ViewerLayout() {
-  const { mirror, loading, error } = useMirror();
+function EditorLayout() {
+  const { mirror, loading, error, newDocument, openFile, serverMode } = useMirror();
+
+  function openDocument() {
+    if (serverMode !== 'desktop') return;
+    openNativeFileDialog()
+      .then(path => {
+        if (path) void openFile(path);
+      })
+      .catch(() => {});
+  }
+
+  useDesktopMenuEvents(() => { void newDocument(); }, openDocument);
+
+  if (!mirror && loading) {
+    return <EditorShell mirror={mirror} loading={loading} error={error}><span className="text-zinc-500 dark:text-zinc-400">Loading...</span></EditorShell>;
+  }
 
   if (!mirror) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 p-4">
+      <EditorShell mirror={mirror} loading={loading} error={error}>
         <div className="w-full max-w-xl">
           <FileLoader />
         </div>
-      </div>
+      </EditorShell>
     );
   }
 
   return (
+    <EditorShell mirror={mirror} loading={loading} error={error}>
+      <DocumentWorkspace />
+    </EditorShell>
+  );
+}
+
+function EditorShell({ children, error, loading, mirror }: { children: ReactNode; error: string | null; loading: boolean; mirror: ReturnType<typeof useMirror>['mirror'] }) {
+  return (
     <div className="min-h-screen bg-white dark:bg-zinc-950 flex">
       <aside className="w-72 shrink-0 border-r border-zinc-200 dark:border-zinc-800 overflow-y-auto sticky top-0 h-screen">
-        <DocumentInfo />
-        <div className="border-t border-zinc-200 dark:border-zinc-800">
-          <OutlinePanel />
-        </div>
-        <div className="border-t border-zinc-200 dark:border-zinc-800">
-          <DiagnosticPanel />
-        </div>
-        <div className="border-t border-zinc-200 dark:border-zinc-800">
-          <LinkPanel />
-        </div>
+        {mirror ? (
+          <>
+            <DocumentInfo />
+            <div className="border-t border-zinc-200 dark:border-zinc-800">
+              <OutlinePanel />
+            </div>
+            <div className="border-t border-zinc-200 dark:border-zinc-800">
+              <DiagnosticPanel />
+            </div>
+            <div className="border-t border-zinc-200 dark:border-zinc-800">
+              <LinkPanel />
+            </div>
+          </>
+        ) : (
+          <div className="p-4">
+            <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+              Document
+            </h2>
+            <p className="mt-2 text-sm text-zinc-400 dark:text-zinc-500">No document open</p>
+          </div>
+        )}
       </aside>
-      <main className="flex-1 min-w-0 overflow-y-auto">
+      <main className={`flex-1 min-w-0 overflow-y-auto ${mirror ? '' : 'flex items-center justify-center p-4 bg-zinc-50 dark:bg-zinc-950'}`}>
         {loading && (
-          <div className="flex items-center justify-center py-12">
-            <span className="text-zinc-500 dark:text-zinc-400">Loading...</span>
+          <div className="fixed right-4 top-4 z-20 rounded bg-zinc-900 px-3 py-2 text-sm text-white shadow">
+            <span>Loading...</span>
           </div>
         )}
         {error && !loading && (
@@ -65,17 +100,30 @@ function ViewerLayout() {
             <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
           </div>
         )}
-        {!loading && <MarkdownRenderer />}
+        {children}
       </main>
     </div>
   );
+}
+
+function useDesktopMenuEvents(onNewDocument: () => void, onOpenDocument: () => void) {
+  useEffect(() => {
+    const runtime = window.runtime;
+    if (!runtime) return;
+    const offNewDocument = runtime.EventsOn('markx:new-document', onNewDocument);
+    const offOpenDocument = runtime.EventsOn('markx:open-document', onOpenDocument);
+    return () => {
+      offNewDocument();
+      offOpenDocument();
+    };
+  }, [onNewDocument, onOpenDocument]);
 }
 
 export default function App() {
   return (
     <ErrorBoundary>
       <MirrorProvider>
-        <ViewerLayout />
+        <EditorLayout />
       </MirrorProvider>
     </ErrorBoundary>
   );

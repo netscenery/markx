@@ -85,3 +85,36 @@ export interface MirrorJSON {
   links: Link[];
   diagnostics: Diagnostic[];
 }
+
+export interface EditOperation {
+  type: 'section.rename' | 'section.move' | 'section.insert' | 'section.delete' | 'section.replace_content' | 'block.insert' | 'block.replace' | 'block.delete';
+  section_id?: string;
+  parent_id?: string;
+  after_section_id?: string;
+  block_id?: string;
+  after_block_id?: string;
+  title?: string;
+  content?: string;
+  level?: number;
+}
+
+export interface DiffSummary {
+  sections_added: number;
+  sections_removed: number;
+  sections_changed: number;
+  blocks_added: number;
+  blocks_removed: number;
+  blocks_modified: number;
+  links_broken: number;
+  diagnostics_new: number;
+  diagnostics_resolved: number;
+}
+
+export interface DiffResult {
+  schema_version: number;
+  sections: unknown[];
+  blocks: unknown[];
+  links: unknown[];
+  diagnostics: unknown[];
+  summary: DiffSummary;
+}

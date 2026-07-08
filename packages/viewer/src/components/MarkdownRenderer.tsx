@@ -52,8 +52,8 @@ function MermaidBlock({ chart }: { chart: string }) {
   return <div ref={containerRef} className="my-4" dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
-export function MarkdownRenderer() {
-  const { mirror, markdown, setActiveSectionId } = useMirror();
+export function MarkdownRenderer({ showHeadingNumbers = false }: { showHeadingNumbers?: boolean }) {
+  const { mirror, markdown, activeSectionId, setActiveSectionId } = useMirror();
   const containerRef = useRef<HTMLDivElement>(null);
 
   const sectionMap = mirror
@@ -94,10 +94,10 @@ export function MarkdownRenderer() {
     : '';
 
   return (
-    <div ref={containerRef} className="prose prose-zinc dark:prose-invert max-w-none px-8 py-6">
+    <div ref={containerRef} className={`prose prose-zinc dark:prose-invert max-w-none px-8 py-6 ${showHeadingNumbers ? 'markx-numbered-headings' : ''}`}>
       {roots.length === 0 && renderMarkdown(markdown)}
       {preHeadingContent && renderMarkdown(preHeadingContent)}
-      {roots.map(s => renderSection(s, sectionMap, markdown))}
+      {roots.map(s => renderSection(s, sectionMap, markdown, activeSectionId, setActiveSectionId, showHeadingNumbers))}
     </div>
   );
 }
@@ -114,7 +114,10 @@ function renderMarkdown(content: string) {
 function renderSection(
   section: Section,
   sectionMap: Map<string, Section>,
-  markdown: string
+  markdown: string,
+  activeSectionId: string | null,
+  setActiveSectionId: (id: string | null) => void,
+  showHeadingNumbers: boolean
 ) {
   const lines = markdown.split('\n');
   const contentStart = section.heading_range.end_line;
@@ -138,10 +141,20 @@ function renderSection(
   const headingTag = `h${Math.min(section.level, 6)}`;
 
   return (
-    <div key={section.id} id={`section-${section.id}`}>
+    <div
+      key={section.id}
+      id={`section-${section.id}`}
+      onClick={e => {
+        e.stopPropagation();
+        setActiveSectionId(section.id);
+      }}
+      className={`rounded px-2 -mx-2 transition-colors ${
+        activeSectionId === section.id ? 'bg-blue-50 dark:bg-blue-950/20' : ''
+      }`}
+    >
       {createElement(headingTag, null, section.title)}
       {content && renderMarkdown(content)}
-      {children.map(c => renderSection(c, sectionMap, markdown))}
+      {children.map(c => renderSection(c, sectionMap, markdown, activeSectionId, setActiveSectionId, showHeadingNumbers))}
     </div>
   );
 }

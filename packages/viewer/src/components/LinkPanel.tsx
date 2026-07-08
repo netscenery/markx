@@ -1,10 +1,17 @@
 import { useMirror } from '../context';
 
 export function LinkPanel() {
-  const { mirror } = useMirror();
+  const { mirror, activeSectionId, setActiveSectionId } = useMirror();
   if (!mirror) return null;
 
   const sectionTitleById = new Map(mirror.sections.map(s => [s.id, s.title]));
+  const outgoingLinks = activeSectionId
+    ? mirror.links.filter(link => link.source_section_id === activeSectionId)
+    : mirror.links;
+  const inboundLinks = activeSectionId
+    ? mirror.links.filter(link => link.target?.kind === 'section' && link.target.section_id === activeSectionId)
+    : mirror.links.filter(link => link.target?.kind === 'section' && link.target.section_id);
+  const brokenLinks = mirror.links.filter(link => isBrokenLink(link));
 
   return (
     <div className="p-3">
@@ -15,10 +22,65 @@ export function LinkPanel() {
       {mirror.links.length === 0 ? (
         <p className="text-sm text-zinc-400 dark:text-zinc-500 px-2">No links found</p>
       ) : (
+        <div className="space-y-4">
+          <LinkGroup
+            title={activeSectionId ? 'Outgoing from current section' : 'Outgoing'}
+            empty="No outgoing links"
+            links={outgoingLinks}
+            sectionTitleById={sectionTitleById}
+            onSectionClick={setActiveSectionId}
+          />
+          <LinkGroup
+            title={activeSectionId ? 'Inbound to current section' : 'Inbound section links'}
+            empty="No inbound links"
+            links={inboundLinks}
+            sectionTitleById={sectionTitleById}
+            onSectionClick={setActiveSectionId}
+          />
+          <LinkGroup
+            title="Broken"
+            empty="No broken links"
+            links={brokenLinks}
+            sectionTitleById={sectionTitleById}
+            onSectionClick={setActiveSectionId}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LinkGroup({
+  empty,
+  links,
+  onSectionClick,
+  sectionTitleById,
+  title,
+}: {
+  empty: string;
+  links: Array<{
+    id: string;
+    text: string;
+    href: string;
+    source_section_id: string;
+    target: { kind: string; section_id?: string; path?: string } | null;
+  }>;
+  onSectionClick: (id: string | null) => void;
+  sectionTitleById: Map<string, string>;
+  title: string;
+}) {
+  return (
+    <section>
+      <h3 className="mb-1 px-2 text-xs font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+        {title} <span className="font-normal normal-case">{links.length}</span>
+      </h3>
+      {links.length === 0 ? (
+        <p className="px-2 text-sm text-zinc-400 dark:text-zinc-500">{empty}</p>
+      ) : (
         <ul className="space-y-1.5">
-          {mirror.links.map(link => {
+          {links.map(link => {
             const targetLabel = describeTarget(link, sectionTitleById);
-            const broken = link.href.startsWith('#') && !link.target;
+            const broken = isBrokenLink(link);
             return (
               <li
                 key={link.id}
@@ -34,16 +96,29 @@ export function LinkPanel() {
                 <div className="font-mono text-xs opacity-70 truncate" title={link.href}>
                   {link.href}
                 </div>
-                <div className="text-xs opacity-70 truncate" title={targetLabel}>
+                <button
+                  type="button"
+                  disabled={!link.target?.section_id}
+                  onClick={() => link.target?.section_id && onSectionClick(link.target.section_id)}
+                  className="block max-w-full truncate text-left text-xs opacity-70 enabled:hover:underline disabled:cursor-default"
+                  title={targetLabel}
+                >
                   {targetLabel}
+                </button>
+                <div className="truncate text-xs opacity-60" title={sectionTitleById.get(link.source_section_id) ?? link.source_section_id}>
+                  From: {sectionTitleById.get(link.source_section_id) ?? link.source_section_id}
                 </div>
               </li>
             );
           })}
         </ul>
       )}
-    </div>
+    </section>
   );
+}
+
+function isBrokenLink(link: { href: string; target: { kind: string } | null }) {
+  return (link.href.startsWith('#') || link.href.includes('.md#')) && !link.target;
 }
 
 function describeTarget(

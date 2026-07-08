@@ -6,3 +6,70 @@
 body {
   margin: 0;
 }
+
+.markx-numbered-headings {
+  counter-reset: markx-h1 markx-h2 markx-h3 markx-h4 markx-h5 markx-h6;
+}
+
+.markx-numbered-headings h1 {
+  counter-increment: markx-h1;
+  counter-reset: markx-h2 markx-h3 markx-h4 markx-h5 markx-h6;
+}
+
+.markx-numbered-headings h2 {
+  counter-increment: markx-h2;
+  counter-reset: markx-h3 markx-h4 markx-h5 markx-h6;
+}
+
+.markx-numbered-headings h3 {
+  counter-increment: markx-h3;
+  counter-reset: markx-h4 markx-h5 markx-h6;
+}
+
+.markx-numbered-headings h4 {
+  counter-increment: markx-h4;
+  counter-reset: markx-h5 markx-h6;
+}
+
+.markx-numbered-headings h5 {
+  counter-increment: markx-h5;
+  counter-reset: markx-h6;
+}
+
+.markx-numbered-headings h6 {
+  counter-increment: markx-h6;
+}
+
+.markx-numbered-headings h1::before {
+  content: counter(markx-h1) " ";
+}
+
+.markx-numbered-headings h2::before {
+  content: counter(markx-h1) "." counter(markx-h2) " ";
+}
+
+.markx-numbered-headings h3::before {
+  content: counter(markx-h1) "." counter(markx-h2) "." counter(markx-h3) " ";
+}
+
+.markx-numbered-headings h4::before {
+  content: counter(markx-h1) "." counter(markx-h2) "." counter(markx-h3) "." counter(markx-h4) " ";
+}
+
+.markx-numbered-headings h5::before {
+  content: counter(markx-h1) "." counter(markx-h2) "." counter(markx-h3) "." counter(markx-h4) "." counter(markx-h5) " ";
+}
+
+.markx-numbered-headings h6::before {
+  content: counter(markx-h1) "." counter(markx-h2) "." counter(markx-h3) "." counter(markx-h4) "." counter(markx-h5) "." counter(markx-h6) " ";
+}
+
+.markx-numbered-headings h1::before,
+.markx-numbered-headings h2::before,
+.markx-numbered-headings h3::before,
+.markx-numbered-headings h4::before,
+.markx-numbered-headings h5::before,
+.markx-numbered-headings h6::before {
+  color: color-mix(in srgb, currentColor 55%, transparent);
+  font-variant-numeric: tabular-nums;
+}
