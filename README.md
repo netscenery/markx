@@ -148,6 +148,12 @@ AI integrations can implement the `core.SemanticLinker` interface. The request s
 - Stable IDs live in the mirror model.
 - AI should handle ambiguity; tools should handle structure.
 
+## DeepSeek Harness Plugin
+
+MarkX ships an out-of-tree plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) under [`integrations/dsh/`](integrations/dsh/). It registers `markx_outline`, `markx_read`, `markx_links`, `markx_diagnostics`, and `markx_edit` — so an LLM navigates and edits Markdown by section/block id instead of reading and rewriting whole files, which is the token saving.
+
+The plugin is a plain-JavaScript bundle that shells out to `markx agent` (a compact JSON helper added to the CLI). See [`integrations/dsh/README.md`](integrations/dsh/README.md) for install and usage.
+
 ## Swallow Integration
 
 [Swallow](https://github.com/user/swallow) is an AI-powered knowledge management application. It embeds MarkX core for single-file Markdown parsing and structured preview. Swallow has its own multi-format document graph and does not depend on MarkX for multi-document indexing.
