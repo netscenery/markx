@@ -132,7 +132,7 @@ func moveSection(source []byte, mirror *MirrorJSON, sectionID string, parentID s
 		return nil, fmt.Errorf("cannot move a section under itself or its descendant")
 	}
 
-	start, end := sectionRange(source, section)
+	start, end := SectionSpan(source, mirror, section, true)
 	chunk := append([]byte(nil), source[start:end]...)
 	newLevel := level
 	if newLevel == 0 {
@@ -213,7 +213,7 @@ func deleteSection(source []byte, mirror *MirrorJSON, sectionID string) ([]byte,
 	if section == nil {
 		return nil, fmt.Errorf("section not found: %s", sectionID)
 	}
-	start, end := sectionRange(source, section)
+	start, end := SectionSpan(source, mirror, section, true)
 	return replaceRange(source, start, end, nil), nil
 }
 
@@ -223,12 +223,16 @@ func replaceSectionContent(source []byte, mirror *MirrorJSON, sectionID string, 
 		return nil, fmt.Errorf("section not found: %s", sectionID)
 	}
 	start, end := ownSectionContentRange(source, mirror, section)
-	replacement := []byte(strings.TrimRight(content, "\n"))
-	if len(replacement) > 0 {
-		replacement = append([]byte("\n\n"), replacement...)
+	body := strings.Trim(content, "\n")
+	var replacement []byte
+	if body != "" {
+		replacement = append(replacement, '\n')
+		replacement = append(replacement, []byte(body)...)
 		replacement = append(replacement, '\n')
 	}
-	if end < len(source) && len(replacement) > 0 && source[end] != '\n' {
+	// The span ends at the start of the following heading's line, so keep one
+	// blank line in front of it instead of gluing content to that heading.
+	if end < len(source) {
 		replacement = append(replacement, '\n')
 	}
 	return replaceRange(source, start, end, replacement), nil
@@ -263,7 +267,12 @@ func replaceBlock(source []byte, mirror *MirrorJSON, blockID string, content str
 	if block == nil {
 		return nil, fmt.Errorf("block not found: %s", blockID)
 	}
-	replacement := []byte(strings.TrimRight(content, "\n") + "\n")
+	replacement := []byte(strings.TrimRight(content, "\n"))
+	// A block range stops at the end of its text, so the line terminator that
+	// followed it is still in the source: add one only when it is not.
+	if block.Range.EndByte >= len(source) || source[block.Range.EndByte] != '\n' {
+		replacement = append(replacement, '\n')
+	}
 	return replaceRange(source, block.Range.StartByte, block.Range.EndByte, replacement), nil
 }
 
@@ -272,7 +281,22 @@ func deleteBlock(source []byte, mirror *MirrorJSON, blockID string) ([]byte, err
 	if block == nil {
 		return nil, fmt.Errorf("block not found: %s", blockID)
 	}
-	return replaceRange(source, block.Range.StartByte, block.Range.EndByte, nil), nil
+	start, end := block.Range.StartByte, block.Range.EndByte
+	// Take the block's own line terminator with it, and — when a blank line
+	// already separates it from what precedes — the blank line it would leave
+	// behind, so its neighbors keep exactly one separator instead of gaining one.
+	if end < len(source) && source[end] == '\r' {
+		end++
+	}
+	if end < len(source) && source[end] == '\n' {
+		end++
+	}
+	if bytes.HasSuffix(source[:start], []byte("\n\n")) {
+		for end < len(source) && (source[end] == '\n' || source[end] == '\r') {
+			end++
+		}
+	}
+	return replaceRange(source, start, end, nil), nil
 }
 
 func sectionInsertOffset(source []byte, mirror *MirrorJSON, parentID string, afterSectionID string) (int, error) {
@@ -293,11 +317,10 @@ func sectionInsertOffset(source []byte, mirror *MirrorJSON, parentID string, aft
 	return len(source), nil
 }
 
-func sectionRange(source []byte, section *Section) (int, int) {
-	start, _ := lineBounds(source, section.HeadingRange.StartByte)
-	return start, section.ContentRange.EndByte
-}
-
+// ownSectionContentRange spans a section's OWN body: from the start of the line
+// after its heading through the start of the line holding the next heading —
+// its first child's, or the next non-descendant section's. Both bounds are line
+// starts, so a replacement can never disturb a neighboring heading marker.
 func ownSectionContentRange(source []byte, mirror *MirrorJSON, section *Section) (int, int) {
 	_, start := lineBounds(source, section.HeadingRange.StartByte)
 	end := section.ContentRange.EndByte
@@ -308,11 +331,8 @@ func ownSectionContentRange(source []byte, mirror *MirrorJSON, section *Section)
 			end = childStart
 		}
 	}
-	for start < end && source[start] == '\n' {
-		start++
-	}
-	for end > start && (source[end-1] == '\n' || source[end-1] == '\r') {
-		end--
+	if end < start {
+		end = start
 	}
 	return start, end
 }
@@ -413,6 +433,32 @@ func replaceRange(source []byte, start int, end int, replacement []byte) []byte 
 	out = append(out, replacement...)
 	out = append(out, source[end:]...)
 	return out
+}
+
+// SectionSpan returns the byte span of one section in source: from the start of
+// its heading LINE (so the "###" marker is included) through the end of its
+// content. With withDescendants the span covers the whole subtree; without it
+// the span stops at the start of the first child's heading line. Both bounds are
+// line starts, which is what makes a splice on this span leave neighboring
+// headings intact.
+func SectionSpan(source []byte, mirror *MirrorJSON, section *Section, withDescendants bool) (int, int) {
+	if section == nil {
+		return 0, 0
+	}
+	start, _ := lineBounds(source, section.HeadingRange.StartByte)
+	end := section.ContentRange.EndByte
+	if !withDescendants && len(section.ChildIDs) > 0 {
+		if firstChild := findEditSection(mirror, section.ChildIDs[0]); firstChild != nil {
+			end, _ = lineBounds(source, firstChild.HeadingRange.StartByte)
+		}
+	}
+	if end > len(source) {
+		end = len(source)
+	}
+	if end < start {
+		end = start
+	}
+	return start, end
 }
 
 func lineBounds(source []byte, offset int) (int, int) {

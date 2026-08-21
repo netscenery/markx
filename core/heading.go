@@ -164,14 +164,23 @@ func (sb *sectionBuilder) assignNumbers() {
 func (sb *sectionBuilder) assignContentRanges() {
 	for i, s := range sb.sections {
 		startByte := s.HeadingRange.EndByte
-		// Find end: next section's heading start, or EOF
+		// Find end: the START OF THE LINE holding the next section's heading, or
+		// EOF. HeadingRange covers only the heading TEXT, so the raw heading
+		// start sits after the "### " marker — ending a content range there
+		// would leave that marker inside the preceding section, and every
+		// splice built on this offset (delete/move/insert/replace_content,
+		// block.insert at section end) would then consume the next heading's
+		// marker and demote it to a paragraph.
 		endByte := len(sb.source)
 		for j := i + 1; j < len(sb.sections); j++ {
 			next := sb.sections[j]
 			if next.Level <= s.Level || !sb.isDescendant(next, s) {
-				endByte = next.HeadingRange.StartByte
+				endByte, _ = lineBounds(sb.source, next.HeadingRange.StartByte)
 				break
 			}
+		}
+		if endByte < startByte {
+			endByte = startByte
 		}
 		s.ContentRange = computeRange(sb.source, startByte, endByte)
 	}

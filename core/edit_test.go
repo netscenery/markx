@@ -2,6 +2,7 @@ package core
 
 import (
 	"bytes"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -177,6 +178,162 @@ func TestEditPreservesSurroundingFormatting(t *testing.T) {
 	}
 	if !strings.Contains(draft.Markdown, "Trailing text.\n") {
 		t.Fatalf("trailing content was not preserved:\n%s", draft.Markdown)
+	}
+}
+
+// Every splice below lands on a section boundary. A content range that ended at
+// the next heading's TEXT (instead of the start of its line) used to swallow
+// that heading's "###" marker, leaving an empty "## " heading and demoting the
+// following section to a paragraph — silent structural data loss.
+func TestEditBoundaryOpsPreserveFollowingHeading(t *testing.T) {
+	const source = "# Doc\n\n## First\n\nFirst body.\n\n### Leaf\n\nLeaf body.\n\n## Second\n\nSecond body.\n"
+
+	cases := []struct {
+		name       string
+		op         func(mirror *MirrorJSON) EditOperation
+		wantAbsent []string
+		wantIn     []string
+	}{
+		{
+			name: "insert after section",
+			op: func(m *MirrorJSON) EditOperation {
+				return EditOperation{Type: EditInsertSection, AfterSectionID: sectionIDByTitle(t, m, "First"), Title: "Inserted", Content: "New body.", Level: 2}
+			},
+			wantIn: []string{"## Inserted\n\nNew body.\n", "## Second\n\nSecond body.\n"},
+		},
+		{
+			name: "delete leaf followed by sibling",
+			op: func(m *MirrorJSON) EditOperation {
+				return EditOperation{Type: EditDeleteSection, SectionID: sectionIDByTitle(t, m, "Leaf")}
+			},
+			wantAbsent: []string{"Leaf body."},
+			wantIn:     []string{"## Second\n\nSecond body.\n"},
+		},
+		{
+			name: "replace content of section followed by child",
+			op: func(m *MirrorJSON) EditOperation {
+				return EditOperation{Type: EditReplaceSectionContent, SectionID: sectionIDByTitle(t, m, "First"), Content: "Replaced body."}
+			},
+			wantAbsent: []string{"First body."},
+			wantIn:     []string{"## First\n\nReplaced body.\n\n### Leaf\n\nLeaf body.\n"},
+		},
+		{
+			name: "move section before a sibling",
+			op: func(m *MirrorJSON) EditOperation {
+				return EditOperation{Type: EditMoveSection, SectionID: sectionIDByTitle(t, m, "Second"), ParentID: sectionIDByTitle(t, m, "First"), Level: 3}
+			},
+			wantIn: []string{"### Second\n\nSecond body.\n"},
+		},
+		{
+			name: "insert block at the end of a section",
+			op: func(m *MirrorJSON) EditOperation {
+				return EditOperation{Type: EditInsertBlock, SectionID: sectionIDByTitle(t, m, "Leaf"), Content: "Appended paragraph."}
+			},
+			wantIn: []string{"Appended paragraph.\n", "## Second\n\nSecond body.\n"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			mirror, err := Parse([]byte(source), "test.md")
+			if err != nil {
+				t.Fatal(err)
+			}
+			draft, err := ApplyEdits([]byte(source), "test.md", []EditOperation{tc.op(mirror)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(draft.Markdown, "## \n") || strings.HasSuffix(draft.Markdown, "## ") {
+				t.Fatalf("edit produced an empty heading:\n%s", draft.Markdown)
+			}
+			for _, want := range tc.wantIn {
+				if !strings.Contains(draft.Markdown, want) {
+					t.Fatalf("missing %q in:\n%s", want, draft.Markdown)
+				}
+			}
+			for _, absent := range tc.wantAbsent {
+				if strings.Contains(draft.Markdown, absent) {
+					t.Fatalf("unexpected %q in:\n%s", absent, draft.Markdown)
+				}
+			}
+			// Structure, not only text: every surviving heading must still parse
+			// as a section with a non-empty title.
+			for _, s := range draft.Mirror.Sections {
+				if strings.TrimSpace(s.Title) == "" {
+					t.Fatalf("section %s has an empty title, heading marker was consumed:\n%s", s.ID, draft.Markdown)
+				}
+			}
+		})
+	}
+}
+
+// A section's content range must end on a line boundary, so that slicing it
+// never reveals — or splits — the next heading's "###" marker.
+func TestSectionContentRangeStopsBeforeNextHeadingLine(t *testing.T) {
+	source := []byte("# Doc\n\n## A\n\nA body.\n\n### A1\n\nA1 body.\n\n## B\n\nB body.\n")
+	mirror, err := Parse(source, "test.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	partialHeading := regexp.MustCompile(`(?:^|\n)[ \t]{0,3}#{1,6}[ \t]*$`)
+	for i := range mirror.Sections {
+		s := &mirror.Sections[i]
+		end := s.ContentRange.EndByte
+		if end != len(source) && source[end-1] != '\n' {
+			t.Fatalf("section %q content range ends mid-line at byte %d", s.Title, end)
+		}
+		if content := string(source[s.ContentRange.StartByte:end]); partialHeading.MatchString(content) {
+			t.Fatalf("section %q content range ends inside a heading marker: %q", s.Title, content)
+		}
+
+		start, ownEnd := SectionSpan(source, mirror, s, false)
+		own := string(source[start:ownEnd])
+		if !strings.HasPrefix(strings.TrimLeft(own, " \t"), "#") {
+			t.Fatalf("section %q span does not start at its heading marker: %q", s.Title, own)
+		}
+		for _, line := range strings.Split(own, "\n")[1:] {
+			if strings.HasPrefix(strings.TrimLeft(line, " \t"), "#") {
+				t.Fatalf("section %q own span leaks a following heading line %q: %q", s.Title, line, own)
+			}
+		}
+	}
+}
+
+// Block splices must not accumulate blank lines: a replaced block keeps the
+// terminator already in the source, and a deleted block takes the blank line it
+// would otherwise leave behind.
+func TestEditBlockOpsKeepSingleSeparator(t *testing.T) {
+	source := []byte("# Doc\n\nIntro paragraph.\n\nSecond paragraph.\n\n## Next\n\nTail.\n")
+	mirror, err := Parse(source, "test.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := blockContaining(t, mirror, "Second paragraph.", source)
+
+	replaced, err := ApplyEdits(source, "test.md", []EditOperation{
+		{Type: EditReplaceBlock, BlockID: target.ID, Content: "Rewritten paragraph."},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(replaced.Markdown, "\n\n\n") {
+		t.Fatalf("block.replace introduced a blank-line run:\n%q", replaced.Markdown)
+	}
+	if !strings.Contains(replaced.Markdown, "Rewritten paragraph.\n\n## Next") {
+		t.Fatalf("block.replace lost the separator before the next heading:\n%q", replaced.Markdown)
+	}
+
+	deleted, err := ApplyEdits(source, "test.md", []EditOperation{
+		{Type: EditDeleteBlock, BlockID: target.ID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(deleted.Markdown, "\n\n\n") {
+		t.Fatalf("block.delete left a blank-line run:\n%q", deleted.Markdown)
+	}
+	if !strings.Contains(deleted.Markdown, "Intro paragraph.\n\n## Next") {
+		t.Fatalf("block.delete did not close the gap:\n%q", deleted.Markdown)
 	}
 }
 
