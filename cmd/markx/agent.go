@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,10 +13,11 @@ import (
 )
 
 var (
-	agentOp      string
-	agentPath    string
-	agentSection string
-	agentWrite   bool
+	agentOp         string
+	agentPath       string
+	agentSectionID  string
+	agentWrite      bool
+	agentEmitSource bool
 )
 
 var agentCmd = &cobra.Command{
@@ -43,26 +45,27 @@ var agentCmd = &cobra.Command{
 		switch agentOp {
 		case "outline":
 			var m *core.MirrorJSON
-			if m, err = parseAgentSource(source, absPath); err == nil {
+			if m, _, err = parseAgentDocument(source, absPath); err == nil {
 				out = agentOutlineFrom(m)
 			}
 		case "read":
 			var m *core.MirrorJSON
-			if m, err = parseAgentSource(source, absPath); err == nil {
-				out, err = agentReadFrom(m, source, agentSection)
+			var text []byte
+			if m, text, err = parseAgentDocument(source, absPath); err == nil {
+				out, err = agentReadFrom(m, text, agentSectionID)
 			}
 		case "links":
 			var m *core.MirrorJSON
-			if m, err = parseAgentSource(source, absPath); err == nil {
+			if m, _, err = parseAgentDocument(source, absPath); err == nil {
 				out = agentLinksFrom(m)
 			}
 		case "diagnostics":
 			var m *core.MirrorJSON
-			if m, err = parseAgentSource(source, absPath); err == nil {
+			if m, _, err = parseAgentDocument(source, absPath); err == nil {
 				out = agentDiagnosticsFrom(m)
 			}
 		case "edit":
-			out, err = agentEditFrom(source, absPath)
+			out, err = agentEditFrom(source, absPath, os.Stdin)
 		default:
 			err = fmt.Errorf("unsupported --op %q (want outline|read|links|diagnostics|edit)", agentOp)
 		}
@@ -73,11 +76,27 @@ var agentCmd = &cobra.Command{
 	},
 }
 
-func parseAgentSource(source []byte, path string) (*core.MirrorJSON, error) {
-	if strings.HasSuffix(path, ".mx") || core.IsMXFile(source) {
-		return core.ParseMX(source, path)
+// parseAgentDocument parses either format and returns the mirror together with
+// the text its byte ranges address. For a .mx file that text is the
+// marker-stripped source, because ParseMX parses the stripped bytes: slicing the
+// raw file with those offsets would be off by every marker before the cut.
+func parseAgentDocument(source []byte, path string) (*core.MirrorJSON, []byte, error) {
+	if isMXSource(source, path) {
+		mirror, err := core.ParseMX(source, path)
+		if err != nil {
+			return nil, nil, err
+		}
+		return mirror, core.StripMXMarkers(source), nil
 	}
-	return core.Parse(source, path)
+	mirror, err := core.Parse(source, path)
+	if err != nil {
+		return nil, nil, err
+	}
+	return mirror, source, nil
+}
+
+func isMXSource(source []byte, path string) bool {
+	return strings.HasSuffix(path, ".mx") || core.IsMXFile(source)
 }
 
 type agentDoc struct {
@@ -111,11 +130,19 @@ type agentOutline struct {
 	Summary  agentSummary   `json:"summary"`
 }
 
+type agentBlock struct {
+	ID        string `json:"id"`
+	Type      string `json:"type"`
+	StartLine int    `json:"start_line"`
+	Preview   string `json:"preview,omitempty"`
+}
+
 type agentRead struct {
 	Op       string        `json:"op"`
 	Document agentDoc      `json:"document"`
 	Section  *agentSection `json:"section,omitempty"`
 	Markdown string        `json:"markdown"`
+	Blocks   []agentBlock  `json:"blocks,omitempty"`
 }
 
 type agentLink struct {
@@ -175,6 +202,9 @@ type agentEdit struct {
 	Summary  core.DiffSummary `json:"summary"`
 	Changes  []agentChange    `json:"changes"`
 	Sections []agentSection   `json:"sections"`
+	// Source carries the complete edited document when --emit-source is set, so
+	// a caller can perform the write itself instead of having this process do it.
+	Source string `json:"source,omitempty"`
 }
 
 func agentDocFrom(m *core.MirrorJSON) agentDoc {
@@ -234,25 +264,72 @@ func agentOutlineFrom(m *core.MirrorJSON) agentOutline {
 func agentReadFrom(m *core.MirrorJSON, source []byte, sectionID string) (agentRead, error) {
 	doc := agentDocFrom(m)
 	if sectionID == "" {
-		return agentRead{Op: "read", Document: doc, Markdown: string(core.StripMXMarkers(source))}, nil
+		return agentRead{
+			Op:       "read",
+			Document: doc,
+			Markdown: string(source),
+			Blocks:   agentBlocksFrom(m, source, ""),
+		}, nil
 	}
 	sec := findAgentSection(m, sectionID)
 	if sec == nil {
 		return agentRead{}, fmt.Errorf("section not found: %s", sectionID)
 	}
-	start := sec.HeadingRange.StartByte
-	end := sec.ContentRange.EndByte
-	if len(sec.ChildIDs) > 0 {
-		if child := findAgentSection(m, sec.ChildIDs[0]); child != nil {
-			end = child.HeadingRange.StartByte
-		}
-	}
-	if end > len(source) {
-		end = len(source)
-	}
+	// SectionSpan starts at the heading LINE (so "## " survives) and stops at the
+	// start of the first child's heading line, so the slice never carries a
+	// fragment of a neighboring heading.
+	start, end := core.SectionSpan(source, m, sec, false)
 	markdown := strings.TrimRight(string(source[start:end]), "\r\n")
 	section := agentSectionFrom(sec)
-	return agentRead{Op: "read", Document: doc, Section: &section, Markdown: markdown}, nil
+	return agentRead{
+		Op:       "read",
+		Document: doc,
+		Section:  &section,
+		Markdown: markdown,
+		Blocks:   agentBlocksFrom(m, source, sec.ID),
+	}, nil
+}
+
+// agentBlocksFrom lists addressable block ids — the only way a caller can learn
+// the ids that block.insert/block.replace/block.delete require. An empty
+// sectionID lists every block in the document.
+func agentBlocksFrom(m *core.MirrorJSON, source []byte, sectionID string) []agentBlock {
+	var out []agentBlock
+	var walk func(blocks []core.Block)
+	walk = func(blocks []core.Block) {
+		for i := range blocks {
+			b := &blocks[i]
+			if sectionID == "" || b.SectionID == sectionID {
+				out = append(out, agentBlock{
+					ID:        b.ID,
+					Type:      b.Type,
+					StartLine: b.Range.StartLine,
+					Preview:   blockPreview(source, b),
+				})
+			}
+			walk(b.Children)
+		}
+	}
+	walk(m.Blocks)
+	return out
+}
+
+const blockPreviewMaxRunes = 60
+
+func blockPreview(source []byte, block *core.Block) string {
+	start, end := block.Range.StartByte, block.Range.EndByte
+	if start < 0 || end > len(source) || start >= end {
+		return ""
+	}
+	text := strings.TrimSpace(string(source[start:end]))
+	if idx := strings.IndexByte(text, '\n'); idx >= 0 {
+		text = strings.TrimSpace(text[:idx])
+	}
+	runes := []rune(text)
+	if len(runes) > blockPreviewMaxRunes {
+		return string(runes[:blockPreviewMaxRunes]) + "…"
+	}
+	return text
 }
 
 func agentLinksFrom(m *core.MirrorJSON) agentLinks {
@@ -306,9 +383,9 @@ func agentDiagnosticsFrom(m *core.MirrorJSON) agentDiagnostics {
 	return out
 }
 
-func agentEditFrom(source []byte, absPath string) (agentEdit, error) {
+func agentEditFrom(source []byte, absPath string, opsInput io.Reader) (agentEdit, error) {
 	var ops []core.EditOperation
-	if err := json.NewDecoder(os.Stdin).Decode(&ops); err != nil {
+	if err := json.NewDecoder(opsInput).Decode(&ops); err != nil {
 		return agentEdit{}, fmt.Errorf("parsing edit operations from stdin: %w", err)
 	}
 	if len(ops) == 0 {
@@ -320,7 +397,7 @@ func agentEditFrom(source []byte, absPath string) (agentEdit, error) {
 	// embedded->derived before the edit, and afterwards the mirror is reconciled
 	// back to embedded ids so the written markers and the returned outline keep
 	// the stable embedded ids.
-	isMX := strings.HasSuffix(absPath, ".mx") || core.IsMXFile(source)
+	isMX := isMXSource(source, absPath)
 	cleanSource := core.StripMXMarkers(source)
 
 	var mxMirror *core.MirrorJSON
@@ -352,12 +429,13 @@ func agentEditFrom(source []byte, absPath string) (agentEdit, error) {
 		core.Reconcile(mxMirror, draft.Mirror)
 	}
 
+	writeSource := draft.Source
+	if isMX {
+		writeSource = core.WriteMX(draft.Source, draft.Mirror)
+	}
+
 	written := false
 	if agentWrite {
-		writeSource := draft.Source
-		if isMX {
-			writeSource = core.WriteMX(draft.Source, draft.Mirror)
-		}
 		if err := os.WriteFile(absPath, writeSource, 0644); err != nil {
 			return agentEdit{}, fmt.Errorf("writing file: %w", err)
 		}
@@ -369,6 +447,12 @@ func agentEditFrom(source []byte, absPath string) (agentEdit, error) {
 		Document: agentDocFrom(draft.Mirror),
 		Written:  written,
 		Summary:  draft.Diff.Summary,
+	}
+	if agentEmitSource {
+		// The caller (the dsh plugin) writes these exact bytes through its own
+		// filesystem seam instead of letting this process touch the file, so the
+		// write stays inside the harness's sandbox, approval, and staleness rules.
+		out.Source = string(writeSource)
 	}
 	for _, sc := range draft.Diff.Sections {
 		ch := agentChange{ID: mapMXID(sc.ID, derivedToEmbedded), Status: sc.Status, Changes: sc.Changes}
@@ -434,9 +518,16 @@ func mapMXID(id string, idMap map[string]string) string {
 }
 
 func init() {
+	// A failed tool call must surface one actionable line, not the whole flag
+	// reference: this command's caller is a program (the dsh plugin), and it
+	// forwards the captured stderr tail to the model as the error message.
+	// main() already prints the error, so cobra must not print it a second time.
+	agentCmd.SilenceUsage = true
+	agentCmd.SilenceErrors = true
 	agentCmd.Flags().StringVar(&agentOp, "op", "", "operation: outline|read|links|diagnostics|edit")
 	agentCmd.Flags().StringVar(&agentPath, "path", "", "target Markdown file")
-	agentCmd.Flags().StringVar(&agentSection, "section", "", "section id (--op read)")
+	agentCmd.Flags().StringVar(&agentSectionID, "section", "", "section id (--op read)")
 	agentCmd.Flags().BoolVar(&agentWrite, "write", false, "write the edited draft back to the file (--op edit)")
+	agentCmd.Flags().BoolVar(&agentEmitSource, "emit-source", false, "include the complete edited document in the JSON result (--op edit)")
 	rootCmd.AddCommand(agentCmd)
 }
