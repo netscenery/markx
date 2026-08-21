@@ -7,6 +7,12 @@
  * instead of reading and rewriting whole files — that structure-aware round
  * trip is the token saving.
  *
+ * Reads run in the subprocess; the WRITE does not. `markx_edit` asks the CLI for
+ * the complete edited document and then publishes it through `ctx.fs`, so a
+ * model-driven write stays inside the harness's filesystem policy (sandbox mode
+ * fence, escalation/approval, and a version guard against a concurrent
+ * modification) instead of escaping it inside a spawned process.
+ *
  * The package is dependency-free at runtime: tools are registered directly on
  * `ctx.tools` with raw JSON Schemas (no `@deepseek-ai/dsh-tools` import), so an
  * out-of-tree install resolves nothing beyond the injected `ctx` and Node
@@ -25,6 +31,7 @@ export const inject = ['tools', 'systemPrompt', 'subprocess']
 
 const DEFAULT_BINARY_PATH = 'markx'
 const DEFAULT_TIMEOUT_MS = 15_000
+const DEFAULT_MAX_READ_CHARS = 40_000
 
 const EDIT_OP_TYPES = [
   'section.rename',
@@ -62,6 +69,18 @@ const DOC_SCHEMA = {
   },
 }
 
+/** Shared schema fragment: one addressable block. */
+const BLOCK_ITEM_SCHEMA = {
+  type: 'object',
+  additionalProperties: true,
+  properties: {
+    id: { type: 'string' },
+    type: { type: 'string' },
+    start_line: { type: 'integer' },
+    preview: { type: 'string' },
+  },
+}
+
 /** Throw a tool argument error (surfaces to the model as a failed call). */
 function badArgs(message) {
   throw new Error(`dsh-markx: ${message}`)
@@ -81,6 +100,53 @@ function positiveInt(value, field) {
   return value
 }
 
+/**
+ * The filesystem seam every write goes through. Missing `ctx.fs` fails the call
+ * instead of falling back to a subprocess write: an in-process write is what
+ * keeps the sandbox fence, approval, and staleness guard applicable.
+ */
+function requireFs(ctx) {
+  const fs = ctx.get('fs')
+  if (fs === undefined) {
+    throw new Error('dsh-markx: markx_edit with write requires ctx.fs (load @deepseek-ai/dsh-fs-sandbox or @deepseek-ai/dsh-fs-local); re-run without write to preview the diff')
+  }
+  return fs
+}
+
+/** The session workspace this call resolves relative paths against. */
+function sessionCwd(exec) {
+  return exec.agent?.session.header.cwd
+}
+
+/**
+ * The per-call sandbox policy to stamp onto a mutation: the session's standing
+ * mode plus its workspace root, exactly as `dsh-tool-fs` resolves it. A backend
+ * that does not confine returns `undefined` and writes unfenced.
+ */
+function sandboxPolicyFor(ctx, fs, exec) {
+  if (fs.sandboxMode === undefined) return undefined
+  const policy = ctx.get('sandboxPolicy')
+  if (policy === undefined) {
+    throw new Error('dsh-markx: the mounted filesystem confines writes but ctx.sandboxPolicy is missing')
+  }
+  return policy.resolve(exec.agent === undefined ? {} : { session: exec.agent.session })
+}
+
+/**
+ * Turn a filesystem-policy refusal into the marker the model already knows from
+ * `write`/`edit`/`bash`, so a denial reads the same whichever tool hit it.
+ */
+function fsFailure(error, policy) {
+  const code = error?.code
+  if (code === 'FS_SANDBOX_DENIED' && policy !== undefined) {
+    return new Error(`[sandbox: file access denied under ${policy.mode} mode]`, { cause: error })
+  }
+  if (code === 'FS_STALE_VERSION') {
+    return new Error('dsh-markx: the file changed while the edit was being computed — re-run markx_outline and apply the edit again', { cause: error })
+  }
+  return error
+}
+
 function outlineTool(ctx, binaryPath, timeoutMs) {
   return {
     name: 'markx_outline',
@@ -93,6 +159,7 @@ function outlineTool(ctx, binaryPath, timeoutMs) {
       required: ['path'],
     },
     timeoutMs,
+    isConcurrencySafe: () => true,
     output: {
       schema: {
         type: 'object',
@@ -114,10 +181,10 @@ function outlineTool(ctx, binaryPath, timeoutMs) {
   }
 }
 
-function readTool(ctx, binaryPath, timeoutMs) {
+function readTool(ctx, binaryPath, timeoutMs, maxReadChars) {
   return {
     name: 'markx_read',
-    description: 'Read one section of a Markdown file by its section id (from markx_outline), returning only that section\'s heading and body text — not the whole file, and not its child subsections (their ids are listed in child_ids). Omit section_id to read the entire file.',
+    description: 'Read one section of a Markdown file by its section id (from markx_outline), returning that section\'s heading and body text — not the whole file, and not its child subsections (their ids are listed in child_ids). The result also lists the section\'s block ids, which markx_edit needs for block.insert/block.replace/block.delete. Omit section_id to read the entire file.',
     parameters: {
       type: 'object',
       properties: {
@@ -127,6 +194,7 @@ function readTool(ctx, binaryPath, timeoutMs) {
       required: ['path'],
     },
     timeoutMs,
+    isConcurrencySafe: () => true,
     output: {
       schema: {
         type: 'object',
@@ -136,16 +204,25 @@ function readTool(ctx, binaryPath, timeoutMs) {
           document: DOC_SCHEMA,
           section: SECTION_ITEM_SCHEMA,
           markdown: { type: 'string' },
+          blocks: { type: 'array', items: BLOCK_ITEM_SCHEMA },
+          truncated: { type: 'boolean' },
         },
       },
-      render: (_args, value) => [{ type: 'text', text: typeof value.markdown === 'string' ? value.markdown : '' }],
+      render: (_args, value) => [{ type: 'text', text: formatRead(value) }],
     },
     async execute(args, exec) {
       const path = requirePath(args)
       const argv = ['agent', '--op', 'read', '--path', path]
       if (args.section_id !== undefined && args.section_id !== '') argv.push('--section', args.section_id)
       const { stdout } = await runAgent(ctx, exec, argv, undefined, binaryPath)
-      return JSON.parse(stdout)
+      const value = JSON.parse(stdout)
+      // A whole-file read is unbounded by nature; cap it so one call cannot flood
+      // the context, and point at the structural path that stays cheap.
+      if (typeof value.markdown === 'string' && value.markdown.length > maxReadChars) {
+        value.markdown = `${value.markdown.slice(0, maxReadChars)}\n\n[markx_read truncated after ${maxReadChars} characters — read individual sections by id instead]`
+        value.truncated = true
+      }
+      return value
     },
   }
 }
@@ -162,6 +239,7 @@ function linksTool(ctx, binaryPath, timeoutMs) {
       required: ['path'],
     },
     timeoutMs,
+    isConcurrencySafe: () => true,
     output: {
       schema: {
         type: 'object',
@@ -211,6 +289,7 @@ function diagnosticsTool(ctx, binaryPath, timeoutMs) {
       required: ['path'],
     },
     timeoutMs,
+    isConcurrencySafe: () => true,
     output: {
       schema: {
         type: 'object',
@@ -249,7 +328,7 @@ function diagnosticsTool(ctx, binaryPath, timeoutMs) {
 function editTool(ctx, binaryPath, timeoutMs) {
   return {
     name: 'markx_edit',
-    description: 'Apply structure-aware edits to a Markdown file by section/block id and return a compact diff plus the new outline. When write is true the file is updated in place. Operation types: section.rename, section.move, section.insert, section.delete, section.replace_content, block.insert, block.replace, block.delete. Prefer this over raw text edits — you address structure by id and never reproduce surrounding text.',
+    description: 'Apply structure-aware edits to a Markdown file by section/block id and return a compact diff plus the new outline. With write set the edited document is published through the harness filesystem (same sandbox and staleness rules as the write tool); the default previews the diff without touching the file. Operation types: section.rename, section.move, section.insert, section.delete, section.replace_content, block.insert, block.replace, block.delete — block ids come from markx_read. Prefer this over raw text edits: you address structure by id and never reproduce surrounding text.',
     parameters: {
       type: 'object',
       properties: {
@@ -310,10 +389,51 @@ function editTool(ctx, binaryPath, timeoutMs) {
       if (!Array.isArray(args.operations) || args.operations.length === 0) {
         badArgs('operations must be a non-empty array')
       }
+      const write = args.write === true
+      const fs = write ? requireFs(ctx) : undefined
+      const policy = write ? sandboxPolicyFor(ctx, fs, exec) : undefined
+      const cwd = policy?.workspaceRoot ?? sessionCwd(exec)
+
+      // Read-modify-write with a version guard: the target is resolved and
+      // versioned BEFORE the edit runs, so a file that changes underneath the
+      // computation fails loudly instead of losing the concurrent change.
+      let target
+      let before
+      if (write) {
+        try {
+          target = await fs.resolve(path, { ...cwd === undefined ? {} : { cwd }, signal: exec.signal })
+          before = await fs.stat(target, exec.signal)
+        } catch (error) {
+          throw fsFailure(error, policy)
+        }
+      }
+
+      // The CLI never writes: --emit-source returns the exact bytes to publish,
+      // and this tool publishes them through ctx.fs.
       const argv = ['agent', '--op', 'edit', '--path', path]
-      if (args.write === true) argv.push('--write')
+      if (write) argv.push('--emit-source')
       const { stdout } = await runAgent(ctx, exec, argv, JSON.stringify(args.operations), binaryPath)
-      return JSON.parse(stdout)
+      const value = JSON.parse(stdout)
+      const edited = value.source
+      // The full document is a means to the write, not part of the tool's
+      // canonical result — keep it out of the logged value.
+      delete value.source
+      value.written = false
+      if (!write) return value
+
+      if (typeof edited !== 'string') {
+        throw new Error('dsh-markx: markx did not return the edited document (is the markx binary older than the --emit-source flag?)')
+      }
+      const intent = before === undefined
+        ? { kind: 'createIfAbsent' }
+        : { kind: 'replaceIfVersion', version: before.version }
+      try {
+        await fs.writeText(target, edited, intent, exec.signal, policy)
+      } catch (error) {
+        throw fsFailure(error, policy)
+      }
+      value.written = true
+      return value
     },
   }
 }
@@ -328,6 +448,18 @@ function formatOutline(value) {
   }
   const summary = value?.summary ?? {}
   lines.push('', `${summary.sections ?? 0} sections, ${summary.links ?? 0} links, ${summary.diagnostics ?? 0} diagnostics`)
+  return lines.join('\n')
+}
+
+function formatRead(value) {
+  const markdown = typeof value?.markdown === 'string' ? value.markdown : ''
+  const blocks = value?.blocks ?? []
+  if (blocks.length === 0) return markdown
+  const lines = [markdown, '', 'block ids (for markx_edit block.* operations):']
+  for (const block of blocks) {
+    const preview = block.preview ? ` — ${block.preview}` : ''
+    lines.push(`  ${block.id}  ${block.type ?? ''}${preview}`)
+  }
   return lines.join('\n')
 }
 
@@ -379,25 +511,28 @@ function formatEdit(value) {
  * Register the markx tool suite. The `markx` binary is resolved from
  * `config.binaryPath` (default: `markx` on PATH), so registration succeeds even
  * when the binary is not yet installed — a missing binary fails the first tool
- * call, not plugin load.
+ * call, not plugin load. `markx_edit` writes through `ctx.fs`, which is read at
+ * call time (not injected) so a composition without a filesystem still gets the
+ * four read-only tools.
  *
  * @param {import('@deepseek-ai/cordis').Context} ctx - plugin context; registrations are effects scoped to this plugin.
- * @param {{ binaryPath?: string, timeoutMs?: number }} [config] - raw plugin config.
+ * @param {{ binaryPath?: string, timeoutMs?: number, maxReadChars?: number }} [config] - raw plugin config.
  */
 export function apply(ctx, config = {}) {
   const binaryPath = typeof config.binaryPath === 'string' && config.binaryPath.trim().length > 0
     ? config.binaryPath
     : DEFAULT_BINARY_PATH
   const timeoutMs = positiveInt(config.timeoutMs ?? DEFAULT_TIMEOUT_MS, 'timeoutMs')
+  const maxReadChars = positiveInt(config.maxReadChars ?? DEFAULT_MAX_READ_CHARS, 'maxReadChars')
 
   ctx.systemPrompt.section({
     name: 'tool:markx',
-    order: 105,
-    text: 'For Markdown files, prefer the markx_* tools over raw read/edit: markx_outline lists sections with ids; markx_read reads one section by id; markx_links and markx_diagnostics expose references and problems; markx_edit edits by section/block id and returns a compact diff. Section ids derive from the file path and heading text, so re-run markx_outline after moving or renaming headings.',
+    order: 100,
+    text: 'Markdown files (.md or .mx) are handled with the markx_* tools by default — do NOT use read/edit/bash on Markdown unless the task needs something markx cannot do. markx_outline first for structure and section ids; markx_read one section by id (never read a whole Markdown file); markx_links / markx_diagnostics for references and structural problems; markx_edit to change the document by section/block id, with write set only when the change should be published. Section ids derive from the file path and heading text, so re-run markx_outline after inserting, moving, or renaming headings, and after any write.',
   })
 
   ctx.tools.register(outlineTool(ctx, binaryPath, timeoutMs))
-  ctx.tools.register(readTool(ctx, binaryPath, timeoutMs))
+  ctx.tools.register(readTool(ctx, binaryPath, timeoutMs, maxReadChars))
   ctx.tools.register(linksTool(ctx, binaryPath, timeoutMs))
   ctx.tools.register(diagnosticsTool(ctx, binaryPath, timeoutMs))
   ctx.tools.register(editTool(ctx, binaryPath, timeoutMs))

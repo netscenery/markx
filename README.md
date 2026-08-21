@@ -152,7 +152,7 @@ AI integrations can implement the `core.SemanticLinker` interface. The request s
 
 MarkX ships an out-of-tree plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) under [`integrations/dsh/`](integrations/dsh/). It registers `markx_outline`, `markx_read`, `markx_links`, `markx_diagnostics`, and `markx_edit` — so an LLM navigates and edits Markdown by section/block id instead of reading and rewriting whole files, which is the token saving.
 
-The plugin is a plain-JavaScript bundle that shells out to `markx agent` (a compact JSON helper added to the CLI). See [`integrations/dsh/README.md`](integrations/dsh/README.md) for install and usage.
+The plugin is a plain-JavaScript bundle that shells out to `markx agent` (a compact JSON helper added to the CLI). Reads happen in that subprocess; a write does not — `markx_edit` asks the CLI for the complete edited document (`--emit-source`) and publishes it through the harness filesystem seam, so the model's write stays subject to the same sandbox, approval, and staleness rules as the built-in `write` tool. See [`integrations/dsh/README.md`](integrations/dsh/README.md) for install and usage.
 
 ## Swallow Integration
 

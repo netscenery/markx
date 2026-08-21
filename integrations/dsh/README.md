@@ -12,7 +12,7 @@ by reproducing exact old/new text. `dsh-markx` replaces both with structure:
 - `markx_outline` returns only the document title, section headings, and their
   stable **section ids** — a few lines instead of the whole file.
 - `markx_read` returns one section's heading and body text by id — not the whole
-  file, and not its child subsections.
+  file, and not its child subsections — plus the **block ids** inside it.
 - `markx_links` / `markx_diagnostics` list references and structural problems
   without grepping the source.
 - `markx_edit` applies operations addressed by section/block id and returns a
@@ -24,7 +24,7 @@ by reproducing exact old/new text. `dsh-markx` replaces both with structure:
 | Tool | Purpose | Key inputs |
 |---|---|---|
 | `markx_outline` | Document structure + section ids | `path` |
-| `markx_read` | One section's text (or the whole file) | `path`, `section_id?` |
+| `markx_read` | One section's text + its block ids (or the whole file) | `path`, `section_id?` |
 | `markx_links` | All links with internal/external/broken status | `path` |
 | `markx_diagnostics` | Broken links, hard-coded section numbers, duplicate headings, … | `path` |
 | `markx_edit` | Structure-aware edits by id, returns a diff | `path`, `operations[]`, `write?` |
@@ -40,8 +40,27 @@ by reproducing exact old/new text. `dsh-markx` replaces both with structure:
 - `block.replace` (`block_id`, `content`)
 - `block.delete` (`block_id`)
 
-Set `write: true` to promote the draft back to the file; the default returns a
-preview diff without writing.
+Section ids come from `markx_outline`; block ids come from `markx_read` (the
+`blocks` list, also rendered under the section text). Set `write: true` to
+publish the edited document; the default returns a preview diff without touching
+the file.
+
+## Writes stay inside the harness's filesystem policy
+
+`markx_edit` never lets the subprocess write. The CLI runs with `--emit-source`
+and returns the complete edited document; the plugin then publishes those bytes
+through `ctx.fs`, exactly like the built-in `write` tool:
+
+- the sandbox backend fences the path by the session's mode (a refusal reads as
+  the familiar `[sandbox: file access denied under <mode> mode]`),
+- the target is resolved and versioned **before** the edit is computed, so a file
+  that changed underneath the operation fails with a re-read hint instead of
+  silently discarding that change,
+- a composition without `ctx.fs` refuses the write instead of escaping the
+  policy — the preview still works.
+
+The markx tools do not record filesystem observations, so a later `edit` on the
+same file still requires reading it with the built-in tools first.
 
 ## Install
 
@@ -58,6 +77,28 @@ go build -o markx ./cmd/markx
 Put `markx` on `PATH`, or set `binaryPath` to its absolute path in the bundle
 config below.
 
+### 1b. Deploy without a Go toolchain on the target
+
+The binary is the only Go artifact; the plugin's JavaScript needs nothing but
+Node (which dsh brings). markx is pure Go (no cgo), so you can cross-compile
+static, single-file binaries once on any machine that has Go and ship them to
+machines that do not:
+
+```sh
+integrations/dsh/scripts/build.sh
+```
+
+This writes six static binaries into `integrations/dsh/dist/` (darwin, linux,
+and windows, each on amd64 and arm64; windows uses `.exe`). The target machine
+needs none of `go`, `glibc`, or a Go runtime — copy the matching binary over and
+point `binaryPath` at it. `dist/` is git-ignored, so it never pollutes the
+repository.
+
+For release automation, the same matrix is a one-line GitHub Actions step
+(`CGO_ENABLED=0 GOOS=… GOARCH=… go build -trimpath -ldflags="-s -w"`), and the
+binaries can ride as release attachments or a platform tarball — the npm bundle
+itself stays JS-only.
+
 ### 2. Install the plugin into a profile
 
 From this directory's parent (`integrations/`):
@@ -66,9 +107,10 @@ From this directory's parent (`integrations/`):
 dsh plugin --profile <name> add ./dsh
 ```
 
-`dsh plugin` forwards to pnpm in the profile directory and appends `dsh-markx`
-to the profile's `dsh.profile.bundles` because `package.json` declares
-`dsh.bundle`. Verify without booting:
+`dsh plugin` forwards to pnpm in the profile directory, so the argument is
+resolved relative to YOUR shell's cwd — pass an absolute path when in doubt. It
+appends `dsh-markx` to the profile's `dsh.profile.bundles` because
+`package.json` declares `dsh.bundle`. Verify without booting:
 
 ```sh
 dsh --profile <name> --dump-config   # shows a "# == dsh-markx" layer
@@ -80,12 +122,13 @@ git checkout or tarball without a `prepare` script or build allowlist.
 
 ## Configuration
 
-The bundle row accepts two fields:
+The bundle row accepts three fields:
 
 | Field | Default | Description |
 |---|---|---|
 | `binaryPath` | `markx` | The `markx` executable: a `PATH` name or an absolute path. |
-| `timeoutMs` | `15000` | Cooperative tool-call timeout budget; `markx` forwards the caller's abort signal to the process tree. |
+| `timeoutMs` | `15000` | Cooperative tool-call timeout budget; the caller's abort signal is forwarded to the process tree. |
+| `maxReadChars` | `40000` | Cap on the text one `markx_read` returns; a longer whole-file read is truncated with a note to read sections by id. |
 
 Override in the profile's `cordis.patch.yml` (later layers win):
 
@@ -102,8 +145,8 @@ Each tool runs one `markx agent` invocation as a foreground subprocess through
 `ctx.subprocess` (never `ctx.shell`), with the path as a plain argv element and
 the edit operations as batch stdin. The Go side resolves the path to an
 absolute path so section ids are stable across calls, parses with the MarkX
-engine, and emits compact JSON. A missing binary fails the first call, not
-plugin load.
+engine, and emits compact JSON — one actionable line on stderr when it fails. A
+missing binary fails the first call, not plugin load.
 
 Section ids come from two sources:
 
@@ -115,10 +158,14 @@ Section ids come from two sources:
   to derived ids, and after the edit the mirror is reconciled back so unchanged
   and renamed/moved sections keep their stable ids, while inserted sections get
   a fresh id that is then embedded on write. Both the written markers and the
-  returned outline/diff use the embedded ids.
+  returned outline/diff use the embedded ids. Line numbers reported for a `.mx`
+  file (`start_line`, diagnostics) count the marker-stripped text, not the raw
+  file.
 
 ## Requirements
 
 - A dsh profile built on `@deepseek-ai/dsh-base` (provides `ctx.tools`,
-  `ctx.subprocess`, `ctx.systemPrompt`).
+  `ctx.subprocess`, `ctx.systemPrompt`, and — for writes — `ctx.fs`).
+- A `markx` binary built from this repository at a revision that supports
+  `markx agent --emit-source`.
 - Node >= 22.19 or >= 24, matching dsh.

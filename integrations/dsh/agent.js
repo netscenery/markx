@@ -18,6 +18,25 @@ function errorDetail(error) {
 }
 
 /**
+ * Whether a spawn-level failure means the executable itself was not found. Node
+ * reports ENOENT asynchronously through the handle's outcome, not from `spawn()`
+ * itself, so this classification is the only place the actionable hint can be
+ * attached.
+ */
+function isMissingExecutable(error) {
+  const code = error?.code
+  if (code === 'ENOENT' || code === 'EACCES') return true
+  return /\bENOENT\b|\bEACCES\b|not found/i.test(errorDetail(error))
+}
+
+function startFailure(error, binaryPath) {
+  return new Error(
+    `markx could not start: the binary "${binaryPath}" was not found or is not executable (build it with \`go build -o markx ./cmd/markx\`, then put it on PATH or set the plugin's binaryPath): ${errorDetail(error)}`,
+    { cause: error },
+  )
+}
+
+/**
  * Enforce the in-memory output cap: a `lossy` read means the subprocess seam
  * dropped bytes, and an over-cap complete read means the tool fails clearly
  * instead of parsing silently-partial JSON.
@@ -66,12 +85,15 @@ export async function runAgent(ctx, exec, args, stdin, binaryPath) {
     })
   } catch (error) {
     if (exec.signal.aborted) throw new Error('markx was aborted before completion')
-    throw new Error(`markx could not start (is the binary "${binaryPath}" on PATH?): ${errorDetail(error)}`, { cause: error })
+    if (isMissingExecutable(error)) throw startFailure(error, binaryPath)
+    throw new Error(`markx could not start: ${errorDetail(error)}`, { cause: error })
   }
   let outcome
   try {
     outcome = await handle.done
   } catch (error) {
+    if (exec.signal.aborted) throw new Error('markx was aborted before completion')
+    if (isMissingExecutable(error)) throw startFailure(error, binaryPath)
     throw new Error(`markx failed to run: ${errorDetail(error)}`, { cause: error })
   }
   const stdout = handle.collected.stdout?.readFrom(0)
