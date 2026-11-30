@@ -39,7 +39,21 @@ go run ./cmd/markx serve --root /path/to/docs /path/to/docs/design.md
 
 ## Editor Features
 
-- Select a section from the outline or rendered document.
-- Rename the active section.
-- Replace the active section body while preserving child sections.
-- Apply edits as an in-memory draft or save back to the source file in server/desktop mode.
+- Continuous Tiptap editing with H1-H6, paragraphs, lists, quotes, inline formatting, links, undo and redo.
+- Source/rendered switching keeps the editor history and the current draft.
+- Outline, links, diagnostics and optional heading numbers refresh in the background before saving.
+- Markdown and HTML paste, nested lists, task lists, tables, images and Mermaid code blocks.
+- Unsupported Markdown (including HTML, reference definitions and footnotes) remains as preserved raw blocks editable in Source mode.
+- Markdown serialization preserves supported semantics but may normalize whitespace and delimiter styles after rendered edits. Numbering is display-only in this milestone.
+- Saving captures the latest draft; input arriving during a save remains dirty and is not overwritten.
+
+## Verification
+
+```bash
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+Browser tests launch a temporary Go server on port 31847 and save fixtures under `/private/tmp`. On macOS with Chrome installed, `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` avoids downloading Chromium. The browser suite drives Chromium composition, the Edit menu undo/redo events, and Save As. `go test ./desktop` checks that the native menu items emit those events. The suite does not launch the Wails window or the macOS input-method popup.

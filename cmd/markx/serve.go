@@ -19,6 +19,7 @@ import (
 var (
 	servePort    int
 	serveNoBuild bool
+	serveNoOpen  bool
 	serveRoot    string
 )
 
@@ -133,10 +134,6 @@ var serveCmd = &cobra.Command{
 			}
 			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 				http.Error(w, "invalid request body", http.StatusBadRequest)
-				return
-			}
-			if req.Content == "" {
-				http.Error(w, "content is required", http.StatusBadRequest)
 				return
 			}
 			if req.Filename == "" {
@@ -311,7 +308,9 @@ var serveCmd = &cobra.Command{
 			fmt.Fprintf(os.Stderr, "Opening %s\n", initialFile)
 		}
 
-		openBrowser(url)
+		if !serveNoOpen {
+			openBrowser(url)
+		}
 
 		return http.Serve(listener, mux)
 	},
@@ -437,6 +436,7 @@ func openBrowser(url string) {
 func init() {
 	serveCmd.Flags().IntVarP(&servePort, "port", "p", 3000, "port to listen on")
 	serveCmd.Flags().BoolVar(&serveNoBuild, "no-build", false, "don't auto-build viewer if dist/ missing")
+	serveCmd.Flags().BoolVar(&serveNoOpen, "no-open", false, "don't open a browser automatically")
 	serveCmd.Flags().StringVar(&serveRoot, "root", ".", "root directory that the viewer may read")
 	rootCmd.AddCommand(serveCmd)
 }

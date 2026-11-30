@@ -1,0 +1,292 @@
+import { test, expect, type Page } from '@playwright/test';
+import { readFile, mkdtemp } from 'node:fs/promises';
+
+async function document(page: Page, source: string) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New Document', exact: true }).click();
+  await page.getByLabel('Source Markdown', { exact: true }).click();
+  await page.getByLabel('Markdown source', { exact: true }).fill(source);
+  await page.getByLabel('Rendered preview', { exact: true }).click();
+}
+async function source(page: Page) {
+  await page.getByLabel('Source Markdown', { exact: true }).click();
+  return page.getByLabel('Markdown source', { exact: true }).inputValue();
+}
+
+test('heading commands preserve content, refresh outline and support undo across mode switches', async ({
+  page,
+}) => {
+  await document(page, 'test\n\ntest2');
+  const editor = page.getByRole('textbox', { name: 'Document editor' });
+  await editor.locator('p').first().click();
+  await page.getByLabel('Heading level').selectOption('2');
+  await expect(editor.locator('h2')).toHaveText('test');
+  await expect(editor.locator('p')).toHaveText('test2');
+  await expect(page.locator('nav')).toContainText('test');
+  await page.getByLabel('Heading level').selectOption('3');
+  expect(await source(page)).toBe('### test\n\ntest2\n');
+  await page.getByLabel('Rendered preview', { exact: true }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(editor).toContainText('test2');
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect(editor.locator('h3')).toHaveText('test');
+});
+
+test('numbering toggles mid-document and source remains clean', async ({
+  page,
+}) => {
+  await document(page, '# Title\n\n## First\n\n### Child\n\n## Second\n');
+  await page.getByLabel('Number headings').check();
+  await expect(page.locator('.markx-editor h3')).toHaveAttribute(
+    'data-number',
+    '1.1.1',
+  );
+  await expect(page.locator('nav')).toContainText('1.2 Second');
+  await page.getByRole('button', { name: '1.2 Second', exact: true }).click();
+  expect(await source(page)).toContain('## Second');
+  await page
+    .getByLabel('Markdown source', { exact: true })
+    .fill('# Title\n\n## First renamed\n');
+  await expect(page.locator('nav')).toContainText('First renamed');
+  await expect(page.locator('nav')).not.toContainText('Second');
+});
+
+test('list exits to paragraph, typing and wrapping never duplicate content', async ({
+  page,
+}) => {
+  await document(page, '- test\n- test2\n');
+  const editor = page.getByRole('textbox', { name: 'Document editor' });
+  await editor.locator('li').last().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.insertText('普通正文');
+  await expect(editor.locator(':scope > p')).toHaveText('普通正文');
+  await page.getByRole('button', { name: 'Text', exact: true }).click();
+  const long = 'long'.repeat(500);
+  await page.keyboard.insertText(long);
+  expect(await source(page)).toContain(`普通正文${long}`);
+});
+
+test('save immediately after typing writes latest input and reopens intact', async ({
+  page,
+  request,
+}) => {
+  const dir = await mkdtemp('/private/tmp/markx-e2e-');
+  const path = `${dir}/saved.md`;
+  await document(page, '## Heading\n\nbody');
+  await page.getByLabel('Save path').fill(path);
+  const editor = page.getByRole('textbox', { name: 'Document editor' });
+  await editor.locator('p').click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' latest');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Saved');
+  await expect(
+    page.getByRole('button', { name: 'Save', exact: true }),
+  ).toBeDisabled();
+  const saved = await readFile(path, 'utf8');
+  expect(saved).toContain('body latest');
+  const reopened = await request.post('/api/parse', { data: { path } });
+  expect((await reopened.json()).markdown).toBe(saved);
+});
+
+test('empty source refreshes and saves', async ({ page }) => {
+  const dir = await mkdtemp('/private/tmp/markx-e2e-');
+  await document(page, '');
+  await expect(page.locator('nav')).not.toContainText('Untitled');
+  await page.getByLabel('Save path').fill(`${dir}/empty.md`);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Saved');
+  expect(await readFile(`${dir}/empty.md`, 'utf8')).toBe('');
+});
+
+test('desktop and narrow layouts keep editor controls visible', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await document(page, '# Title\n\n## Chapter\n\nBody');
+  await page.getByLabel('Number headings').check();
+  await expect(page.locator('.markx-editor h2')).toHaveAttribute(
+    'data-number',
+    '1.1',
+  );
+  await page.screenshot({
+    path: 'test-results/editor-desktop.png',
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 800, height: 600 });
+  await expect(page.getByLabel('Heading level')).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: 'test-results/editor-narrow.png',
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(page.getByLabel('Heading level')).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: 'test-results/editor-mobile.png',
+    fullPage: true,
+  });
+});
+
+test('composition and paste preserve text, Markdown formatting and HTML lists', async ({
+  page,
+  context,
+}) => {
+  await document(page, '');
+  const editor = page.getByRole('textbox', { name: 'Document editor' });
+  await editor.click();
+  const session = await context.newCDPSession(page);
+  await session.send('Input.imeSetComposition', {
+    text: '中文',
+    selectionStart: 2,
+    selectionEnd: 2,
+  });
+  await session.send('Input.insertText', { text: '中文' });
+  await expect(editor).toHaveText('中文');
+  await page.keyboard.press('Enter');
+  await editor.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '## Pasted heading\n\n- one\n- two');
+    el.dispatchEvent(
+      new ClipboardEvent('paste', {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  await expect(editor.locator('h2')).toHaveText('Pasted heading');
+  await expect(editor.locator('li')).toHaveCount(2);
+  expect(await source(page)).toContain('中文');
+  await page.getByLabel('Rendered preview', { exact: true }).click();
+  await editor.locator('li').last().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await editor.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData(
+      'text/html',
+      '<p><strong>HTML bold</strong></p><ul><li>HTML item</li></ul>',
+    );
+    el.dispatchEvent(
+      new ClipboardEvent('paste', {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  await expect(editor.locator('strong')).toHaveText('HTML bold');
+  await expect(editor).toContainText('HTML item');
+});
+
+test('heading identity and internal link survive a rendered rename', async ({
+  page,
+}) => {
+  await document(page, '## Target\n\n[Target](#target)\n');
+  const heading = page.locator('.markx-editor h2');
+  await expect(heading).toHaveAttribute('id', /^section-/);
+  const id = await heading.getAttribute('id');
+  await heading.click();
+  await heading.evaluate((el) => {
+    const range = window.document.createRange();
+    range.selectNodeContents(el);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+  });
+  await page.keyboard.insertText('Renamed');
+  await expect(heading).toHaveText('Renamed');
+  await expect(page.locator('nav')).toContainText('Renamed');
+  await expect(heading).toHaveAttribute('id', id!);
+  await expect(page.locator('.markx-editor a')).toHaveAttribute(
+    'href',
+    '#renamed',
+  );
+  expect(
+    await page.evaluate(() => window.getSelection()?.anchorNode?.textContent),
+  ).toBe('Renamed');
+});
+
+test('Chinese composition, system menu undo, and save as keep the latest draft', async ({
+  page,
+  context,
+}) => {
+  await page.addInitScript(() => {
+    const listeners = new Map<string, Array<() => void>>();
+    const runtime = window as Window & {
+      runtime?: {
+        EventsOn: (name: string, callback: () => void) => () => void;
+      };
+      emitMenu?: (name: string) => void;
+    };
+    runtime.runtime = {
+      EventsOn(name, callback) {
+        const list = listeners.get(name) ?? [];
+        list.push(callback);
+        listeners.set(name, list);
+        return () => {
+          listeners.set(
+            name,
+            (listeners.get(name) ?? []).filter((fn) => fn !== callback),
+          );
+        };
+      },
+    };
+    runtime.emitMenu = (name) => {
+      for (const callback of listeners.get(name) ?? []) callback();
+    };
+  });
+  await document(page, '正文');
+  const editor = page.getByRole('textbox', { name: 'Document editor' });
+  await editor.locator('p').click();
+  await page.keyboard.press('End');
+  const session = await context.newCDPSession(page);
+  await session.send('Input.imeSetComposition', {
+    text: '中文',
+    selectionStart: 2,
+    selectionEnd: 2,
+  });
+  await session.send('Input.insertText', { text: '中文' });
+  await expect(editor).toContainText('正文中文');
+  await page.evaluate(() => {
+    const emit = (window as Window & { emitMenu?: (name: string) => void })
+      .emitMenu;
+    if (!emit) throw new Error('menu bridge missing');
+    emit('markx:undo');
+  });
+  await expect(editor).toHaveText('正文');
+  await page.evaluate(() => {
+    (window as Window & { emitMenu: (name: string) => void }).emitMenu(
+      'markx:redo',
+    );
+  });
+  await expect(editor).toContainText('正文中文');
+  const dir = await mkdtemp('/private/tmp/markx-e2e-');
+  const path = `${dir}/copy.md`;
+  await page.getByLabel('Save path').fill(path);
+  await page.evaluate(() => {
+    (window as Window & { emitMenu: (name: string) => void }).emitMenu(
+      'markx:save-as',
+    );
+  });
+  await expect(page.getByRole('status')).toContainText('Saved');
+  expect(await readFile(path, 'utf8')).toContain('正文中文');
+});
+
+test('Mermaid renders while retaining its source', async ({ page }) => {
+  await document(page, '```mermaid\ngraph TD\nA --> B\n```\n');
+  await expect(page.locator('.markx-editor svg')).toBeVisible();
+  expect(await source(page)).toContain('A --> B');
+});

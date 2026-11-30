@@ -25,13 +25,15 @@ const markdownComponents = {
   },
 };
 
-function MermaidBlock({ chart }: { chart: string }) {
+export function MermaidBlock({ chart }: { chart: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [svg, setSvg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    setError(null);
+    setSvg(null);
     const id = `mermaid-${++mermaidCounter}`;
     mermaid.render(id, chart).then(
       (result) => { if (!cancelled) setSvg(result.svg); },

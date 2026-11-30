@@ -29,7 +29,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
 }
 
 function EditorLayout() {
-  const { mirror, loading, error, newDocument, openFile, serverMode } = useMirror();
+  const { mirror, documentSession, loading, error, newDocument, openFile, serverMode } = useMirror();
 
   function openDocument() {
     if (serverMode !== 'desktop') return;
@@ -58,15 +58,15 @@ function EditorLayout() {
 
   return (
     <EditorShell mirror={mirror} loading={loading} error={error}>
-      <DocumentWorkspace />
+      <DocumentWorkspace key={documentSession} />
     </EditorShell>
   );
 }
 
 function EditorShell({ children, error, loading, mirror }: { children: ReactNode; error: string | null; loading: boolean; mirror: ReturnType<typeof useMirror>['mirror'] }) {
   return (
-    <div className="min-h-screen bg-white dark:bg-zinc-950 flex">
-      <aside className="w-72 shrink-0 border-r border-zinc-200 dark:border-zinc-800 overflow-y-auto sticky top-0 h-screen">
+    <div className="min-h-screen bg-white dark:bg-zinc-950 flex flex-col sm:flex-row">
+      <aside className="w-full sm:w-72 shrink-0 border-r border-zinc-200 dark:border-zinc-800 overflow-y-auto sm:sticky top-0 max-h-64 sm:max-h-none sm:h-screen">
         {mirror ? (
           <>
             <DocumentInfo />

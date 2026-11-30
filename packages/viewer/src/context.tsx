@@ -1,10 +1,15 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import type { DiffResult, EditOperation, MirrorJSON, Section } from './types';
 import { getServerInfo, parseFile, parseContent, applyEdits as applyEditsAPI, saveMarkdown, type ServerInfo } from './api';
+import { rewriteSectionLinks } from './editor/markdown';
 
 interface MirrorContextValue {
   mirror: MirrorJSON | null;
   markdown: string;
+  documentSession: number;
+  showHeadingNumbers: boolean;
+  setShowHeadingNumbers: (value: boolean) => void;
+  setDraft: (value: string, sectionIds?: (string | null)[]) => void;
   filePath: string | null;
   serverMode: 'server' | 'static' | 'desktop';
   loading: boolean;
@@ -39,8 +44,30 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
   const [lastDiff, setLastDiff] = useState<DiffResult | null>(null);
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
   const parseRequestRef = useRef(0);
+  const [documentSession, setDocumentSession] = useState(0);
+  const [showHeadingNumbers, setShowHeadingNumbers] = useState(false);
+  const draftRef = useRef('');
+  const savedRef = useRef<string | null>('');
+  const mirrorRef = useRef<MirrorJSON | null>(null);
+  const sessionRef = useRef(0);
+  const sectionIdsRef = useRef<(string | null)[] | undefined>(undefined);
+
+  const setDraft = useCallback((content: string, sectionIds?: (string | null)[]) => {
+    if (draftRef.current === content) return;
+    sectionIdsRef.current = sectionIds;
+    ++parseRequestRef.current;
+    draftRef.current = content;
+    setMarkdown(content);
+    setDirty(content !== savedRef.current);
+  }, []);
 
   const loadMirror = useCallback((m: MirrorJSON, md: string, path?: string) => {
+    ++parseRequestRef.current;
+    setDocumentSession(++sessionRef.current);
+    draftRef.current = md;
+    savedRef.current = md;
+    sectionIdsRef.current = undefined;
+    mirrorRef.current = m;
     setMirror(m);
     setMarkdown(md);
     setFilePath(path ?? null);
@@ -58,6 +85,12 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     try {
       const content = '# Untitled\n\n';
       const result = await parseContent(content, 'Untitled.md');
+      ++parseRequestRef.current;
+      setDocumentSession(++sessionRef.current);
+      draftRef.current = result.markdown;
+      savedRef.current = null;
+      sectionIdsRef.current = undefined;
+      mirrorRef.current = result.mirror;
       setMirror(result.mirror);
       setMarkdown(result.markdown);
       setFilePath(null);
@@ -102,33 +135,42 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
   }, [loadMirror]);
 
   const updateMarkdownContent = useCallback(async (content: string) => {
-    if (!mirror) throw new Error('No document loaded');
+    const previous = mirrorRef.current;
+    if (!previous) throw new Error('No document loaded');
+    setDraft(content);
+    const sectionIds = sectionIdsRef.current;
     const requestId = ++parseRequestRef.current;
-    setLoading(true);
     setError(null);
     try {
-      const filename = filePath ?? mirror.document.path ?? 'untitled.md';
+      const filename = filePath ?? previous.document.path ?? 'untitled.md';
       const result = await parseContent(content, filename);
-      reconcileMirrorSections(mirror, result.mirror);
-      const repairedMarkdown = repairInternalSectionLinks(result.markdown, mirror, result.mirror);
+      reconcileMirrorSections(previous, result.mirror, sectionIds);
+      const repairedMarkdown = repairInternalSectionLinks(result.markdown, previous, result.mirror);
       if (repairedMarkdown !== result.markdown) {
         const repairedResult = await parseContent(repairedMarkdown, filename);
-        reconcileMirrorSections(mirror, repairedResult.mirror);
+        reconcileMirrorSections(previous, repairedResult.mirror, sectionIds);
         result.mirror = repairedResult.mirror;
         result.markdown = repairedResult.markdown;
       }
       if (requestId !== parseRequestRef.current) return;
+      mirrorRef.current = result.mirror;
       setMirror(result.mirror);
+      draftRef.current = result.markdown;
       setMarkdown(result.markdown);
       setLastDiff(null);
-      setDirty(true);
+      setDirty(result.markdown !== savedRef.current);
     } catch (e) {
+      if (requestId !== parseRequestRef.current) return;
       setError(e instanceof Error ? e.message : 'Failed to parse Markdown');
       throw e;
-    } finally {
-      if (requestId === parseRequestRef.current) setLoading(false);
     }
-  }, [filePath, mirror]);
+  }, [filePath, setDraft]);
+
+  useEffect(() => {
+    if (!mirrorRef.current) return;
+    const timer = window.setTimeout(() => { void updateMarkdownContent(draftRef.current).catch(() => {}); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [markdown, documentSession, updateMarkdownContent]);
 
   const applyEditOperations = useCallback(async (operations: EditOperation[], write = false) => {
     if (!mirror) throw new Error('No document loaded');
@@ -136,6 +178,10 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       const result = await applyEditsAPI(filePath, markdown, filePath ?? mirror.document.path ?? 'untitled.md', operations, write);
+      ++parseRequestRef.current;
+      draftRef.current = result.markdown;
+      mirrorRef.current = result.mirror;
+      if (write) savedRef.current = result.markdown;
       setMirror(result.mirror);
       setMarkdown(result.markdown);
       setLastDiff(result.diff);
@@ -151,32 +197,38 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
   }, [filePath, markdown, mirror]);
 
   const saveCurrentDocument = useCallback(async (path?: string | null, content?: string) => {
-    if (!mirror) throw new Error('No document loaded');
-    parseRequestRef.current += 1;
+    const previous = mirrorRef.current;
+    if (!previous) throw new Error('No document loaded');
+    const session = sessionRef.current;
+    const snapshot = content ?? draftRef.current;
+    const sectionIds = sectionIdsRef.current;
     setLoading(true);
     setError(null);
     try {
       const targetPath = path === undefined ? filePath : path;
-      const contentToSave = content ?? markdown;
-      const filename = targetPath ?? filePath ?? mirror.document.path ?? 'untitled.md';
-      const parsed = content === undefined
-        ? { mirror, markdown: contentToSave }
-        : await parseContent(contentToSave, filename);
-      if (content !== undefined) {
-        reconcileMirrorSections(mirror, parsed.mirror);
-        const repairedMarkdown = repairInternalSectionLinks(parsed.markdown, mirror, parsed.mirror);
-        if (repairedMarkdown !== parsed.markdown) {
-          const repairedParsed = await parseContent(repairedMarkdown, filename);
-          reconcileMirrorSections(mirror, repairedParsed.mirror);
-          parsed.mirror = repairedParsed.mirror;
-          parsed.markdown = repairedParsed.markdown;
-        }
+      const filename = targetPath ?? filePath ?? previous.document.path ?? 'untitled.md';
+      const parsed = await parseContent(snapshot, filename);
+      reconcileMirrorSections(previous, parsed.mirror, sectionIds);
+      const repaired = repairInternalSectionLinks(parsed.markdown, previous, parsed.mirror);
+      if (repaired !== parsed.markdown) {
+        const result = await parseContent(repaired, filename);
+        reconcileMirrorSections(previous, result.mirror, sectionIds);
+        parsed.markdown = result.markdown;
+        parsed.mirror = result.mirror;
       }
       const result = await saveMarkdown(targetPath, parsed.markdown);
-      setMirror(parsed.mirror);
+      if (!result?.path) throw new Error('Save cancelled.');
+      if (session !== sessionRef.current) return result.path;
+      savedRef.current = parsed.markdown;
+      if (draftRef.current === snapshot) {
+        ++parseRequestRef.current;
+        draftRef.current = parsed.markdown;
+        mirrorRef.current = parsed.mirror;
+        setMarkdown(parsed.markdown);
+        setMirror(parsed.mirror);
+      }
       setFilePath(result.path);
-      setMarkdown(parsed.markdown);
-      setDirty(false);
+      setDirty(draftRef.current !== parsed.markdown);
       setIsNewDocument(false);
       return result.path;
     } catch (e) {
@@ -186,7 +238,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [filePath, markdown, mirror]);
+  }, [filePath]);
 
   useEffect(() => {
     getServerInfo().then((info: ServerInfo) => {
@@ -199,7 +251,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
 
   return (
     <MirrorContext.Provider value={{
-      mirror, markdown, filePath, serverMode, loading, error, dirty, isNewDocument, defaultEditMode, lastDiff,
+      mirror, markdown, documentSession, showHeadingNumbers, setShowHeadingNumbers, setDraft, filePath, serverMode, loading, error, dirty, isNewDocument, defaultEditMode, lastDiff,
       activeSectionId, setActiveSectionId, loadMirror, newDocument, openFile, openFileContent, updateMarkdownContent, applyEditOperations, saveCurrentDocument,
     }}>
       {children}
@@ -207,7 +259,8 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function reconcileMirrorSections(previous: MirrorJSON, next: MirrorJSON) {
+function reconcileMirrorSections(previous: MirrorJSON, next: MirrorJSON, sectionIds?: (string | null)[]) {
+  const oldById = new Map(previous.sections.map(section => [section.id, section]));
   const oldByFingerprint = new Map(previous.sections.map(section => [section.fingerprint, section]));
   const oldByTitleNorm = uniqueBy(previous.sections, section => section.title_norm);
   const oldByContentHash = uniqueBy(previous.sections.filter(section => section.content_hash), section => section.content_hash);
@@ -219,8 +272,9 @@ function reconcileMirrorSections(previous: MirrorJSON, next: MirrorJSON) {
     oldByTitleParent.set(`${parentTitleNorm(section, previous.sections)}|${section.title_norm}`, section);
   });
 
-  next.sections.forEach(section => {
+  next.sections.forEach((section, index) => {
     const candidates = [
+      oldById.get(sectionIds?.[index] ?? ''),
       oldByFingerprint.get(section.fingerprint),
       oldByTitleParent.get(`${parentTitleNorm(section, next.sections)}|${section.title_norm}`),
       section.content_hash ? oldByContentHash.get(section.content_hash) : undefined,
@@ -257,31 +311,18 @@ function updateBlockSectionIDs(blocks: MirrorJSON['blocks'], idMap: Map<string, 
 
 function repairInternalSectionLinks(markdown: string, previous: MirrorJSON, next: MirrorJSON) {
   const nextSectionById = new Map(next.sections.map(section => [section.id, section]));
-  let repaired = markdown;
+  const targets = new Map<string, { href: string; title: string; previousTitle: string }>();
 
   previous.links.forEach(link => {
     if (!link.href.startsWith('#') || link.target?.kind !== 'section' || !link.target.section_id) return;
     const nextSection = nextSectionById.get(link.target.section_id);
     if (!nextSection) return;
-    const oldHref = link.href;
-    const newHref = `#${slugify(nextSection.title)}`;
-    const oldPattern = escapeRegExp(`](${oldHref})`);
-    repaired = repaired.replace(new RegExp(`\\[([^\\]]*)\\]\\(${escapeRegExp(oldHref)}\\)`, 'g'), (_match, label: string) => {
-      const newLabel = shouldSyncLinkText(label, link, previous) ? nextSection.title : label;
-      return `[${newLabel}](${newHref})`;
-    });
-    repaired = repaired.replace(new RegExp(oldPattern, 'g'), `](${newHref})`);
+    const oldSection = previous.sections.find(section => section.id === link.target?.section_id);
+    if (!oldSection || oldSection.title === nextSection.title) return;
+    targets.set(link.href, { href: `#${slugify(nextSection.title)}`, title: nextSection.title, previousTitle: oldSection.title });
   });
 
-  return repaired;
-}
-
-function shouldSyncLinkText(label: string, link: { text: string; target?: { section_id?: string } | null }, previous: MirrorJSON) {
-  if (!link.target?.section_id) return false;
-  const target = previous.sections.find(section => section.id === link.target?.section_id);
-  if (!target) return false;
-  const cleanLabel = label.trim();
-  return cleanLabel === '' || cleanLabel === link.text || cleanLabel === target.title || /^\d+(\.\d+)*\s+/.test(cleanLabel);
+  return targets.size ? rewriteSectionLinks(markdown, targets) : markdown;
 }
 
 function uniqueBy<T>(items: T[], key: (item: T) => string) {
@@ -310,10 +351,6 @@ function slugify(text: string) {
     .replace(/[^\p{L}\p{N}\s_-]/gu, '')
     .replace(/[\s_-]+/g, '-')
     .replace(/^-+|-+$/g, '');
-}
-
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export function useMirror() {

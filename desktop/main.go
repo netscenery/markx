@@ -59,16 +59,48 @@ func appMenu(app *App) *menu.Menu {
 		emitMenuEvent(app, "markx:save-as")
 	})
 	mainMenu.Append(menu.SubMenu("File", fileMenu))
-
-	mainMenu.Append(menu.EditMenu())
-
+	mainMenu.Append(menu.SubMenu("Edit", editorMenu(app)))
 	mainMenu.Append(menu.WindowMenu())
 	return mainMenu
 }
 
-func emitMenuEvent(app *App, event string) {
+func editorMenu(app *App) *menu.Menu {
+	edit := menu.NewMenu()
+	edit.AddText("Undo", keys.CmdOrCtrl("z"), func(_ *menu.CallbackData) {
+		emitMenuEvent(app, "markx:undo")
+	})
+	edit.AddText("Redo", keys.Combo("z", keys.CmdOrCtrlKey, keys.ShiftKey), func(_ *menu.CallbackData) {
+		emitMenuEvent(app, "markx:redo")
+	})
+	edit.AddSeparator()
+	edit.AddText("Cut", nil, func(_ *menu.CallbackData) {
+		emitMenuEvent(app, "markx:cut")
+	})
+	edit.AddText("Copy", nil, func(_ *menu.CallbackData) {
+		emitMenuEvent(app, "markx:copy")
+	})
+	edit.AddText("Paste", nil, func(_ *menu.CallbackData) {
+		if app.ctx == nil {
+			return
+		}
+		text, err := runtime.ClipboardGetText(app.ctx)
+		if err != nil || text == "" {
+			return
+		}
+		emitMenuEvent(app, "markx:paste-text", text)
+	})
+	edit.AddText("Delete", nil, func(_ *menu.CallbackData) {
+		emitMenuEvent(app, "markx:delete")
+	})
+	edit.AddText("Select All", keys.CmdOrCtrl("a"), func(_ *menu.CallbackData) {
+		emitMenuEvent(app, "markx:select-all")
+	})
+	return edit
+}
+
+var emitMenuEvent = func(app *App, event string, data ...any) {
 	if app.ctx == nil {
 		return
 	}
-	runtime.EventsEmit(app.ctx, event)
+	runtime.EventsEmit(app.ctx, event, data...)
 }

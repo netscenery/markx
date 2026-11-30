@@ -2,7 +2,7 @@ import { useMirror } from '../context';
 import type { Section } from '../types';
 
 export function OutlinePanel() {
-  const { mirror, activeSectionId, setActiveSectionId } = useMirror();
+  const { mirror, activeSectionId, setActiveSectionId, showHeadingNumbers } = useMirror();
   if (!mirror) return null;
 
   const sectionMap = new Map(mirror.sections.map(s => [s.id, s]));
@@ -41,7 +41,7 @@ export function OutlinePanel() {
                 style={{ paddingLeft: `${indent * 12 + 8}px` }}
                 title={s.title}
               >
-                {s.title || '(untitled)'}
+                {showHeadingNumbers ? `${s.number} ` : ''}{s.title || '(untitled)'}
               </button>
               {children.length > 0 && renderTree(children, baseLevel)}
             </li>
@@ -66,7 +66,7 @@ export function OutlinePanel() {
           }`}
           title={docTitle.title}
         >
-          {docTitle.title}
+          {showHeadingNumbers ? `${docTitle.number} ` : ''}{docTitle.title}
         </button>
       )}
       {renderTree(topLevel, topLevel.length > 0 ? topLevel[0].level : 1)}

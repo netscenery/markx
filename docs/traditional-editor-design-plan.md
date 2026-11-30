@@ -46,9 +46,13 @@ MarkX should not become a multi-document knowledge workspace. Swallow owns graph
 
 ## Current Gaps
 
+Implementation status (2026-09-24): the first Tiptap migration is implemented. The rendered surface now uses Tiptap transactions, a remark-based Markdown adapter, undo/redo, heading/list keyboard rules, Markdown/HTML paste, and preserved raw nodes for unsupported syntax. Source switching retains the editor instance. Versioned background parsing refreshes Mirror and the outline without saving; save snapshots do not overwrite later input. Heading numbering uses Mirror numbers in editor decorations and the outline. Rendered headings carry session-stable IDs, and renamed section links are repaired through Markdown syntax-tree ranges.
+
+Validation includes Markdown round trips, editor commands, asynchronous parse/save races, and browser workflows against the real Go server. Chromium composition, the desktop Edit menu undo/redo callbacks, and Save As are covered automatically. Those tests invoke the menu callbacks and the browser composition API; they do not launch the Wails window. The full six-phase roadmap is not complete: format settings persistence, numbered export, richer reference management, recovery, and review tools remain follow-up work.
+
 ### Editing Kernel
 
-The current rendered editor uses a custom `contentEditable` surface. This is useful for proving product behavior, but risky for a serious editor.
+The former rendered editor used a custom `contentEditable` surface. The Tiptap migration replaces its manual DOM mutation and serialization paths.
 
 Missing or fragile areas:
 
@@ -510,7 +514,7 @@ Acceptance criteria:
 
 The highest-value sequence is:
 
-1. Replace or harden the editing kernel.
+1. Replace the custom editing kernel with Tiptap (initial migration implemented).
 2. Add undo, redo, paste handling, and keyboard semantics.
 3. Make live Mirror synchronization reliable.
 4. Finish outline refresh and active section tracking.

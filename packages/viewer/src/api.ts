@@ -44,6 +44,14 @@ function isWails(): boolean {
 
 const BASE = '';
 
+function normalizeParseResult(result: ParseResult): ParseResult {
+  result.mirror.sections ??= [];
+  result.mirror.blocks ??= [];
+  result.mirror.links ??= [];
+  result.mirror.diagnostics ??= [];
+  return result;
+}
+
 export async function getServerInfo(): Promise<ServerInfo> {
   if (isWails()) {
     return { mode: 'desktop' };
@@ -59,7 +67,7 @@ export async function getServerInfo(): Promise<ServerInfo> {
 
 export async function parseFile(filePath: string): Promise<ParseResult> {
   if (isWails()) {
-    return window.go!.main.App.ParseFile(filePath);
+    return normalizeParseResult(await window.go!.main.App.ParseFile(filePath));
   }
   const res = await fetch(`${BASE}/api/parse`, {
     method: 'POST',
@@ -70,12 +78,12 @@ export async function parseFile(filePath: string): Promise<ParseResult> {
     const err = await res.text();
     throw new Error(err || `Failed to parse: ${res.status}`);
   }
-  return await res.json();
+  return normalizeParseResult(await res.json());
 }
 
 export async function parseContent(content: string, filename: string): Promise<ParseResult> {
   if (isWails()) {
-    return window.go!.main.App.ParseContent(content, filename);
+    return normalizeParseResult(await window.go!.main.App.ParseContent(content, filename));
   }
   const res = await fetch(`${BASE}/api/parse-content`, {
     method: 'POST',
@@ -86,7 +94,7 @@ export async function parseContent(content: string, filename: string): Promise<P
     const err = await res.text();
     throw new Error(err || `Failed to parse: ${res.status}`);
   }
-  return await res.json();
+  return normalizeParseResult(await res.json());
 }
 
 export async function applyEdits(
