@@ -21,3 +21,9 @@ dist/
 desktop/build/bin/
 desktop/frontend/dist/
 desktop/packages/
+
+# Prebuilt binaries dropped next to the dsh plugin (dist/ is ignored above)
+integrations/markx-*
+
+# Local scratch scripts
+.tools/

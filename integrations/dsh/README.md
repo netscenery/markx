@@ -74,8 +74,9 @@ installed into a dsh profile.
 go build -o markx ./cmd/markx
 ```
 
-Put `markx` on `PATH`, or set `binaryPath` to its absolute path in the bundle
-config below.
+Either put `markx` on `PATH`, drop the build beside the plugin as
+`dist/markx-<os>-<arch>[.exe]` (the plugin finds it without any configuration),
+or set `binaryPath` to an absolute path in the bundle config below.
 
 ### 1b. Deploy without a Go toolchain on the target
 
@@ -90,9 +91,10 @@ integrations/dsh/scripts/build.sh
 
 This writes six static binaries into `integrations/dsh/dist/` (darwin, linux,
 and windows, each on amd64 and arm64; windows uses `.exe`). The target machine
-needs none of `go`, `glibc`, or a Go runtime — copy the matching binary over and
-point `binaryPath` at it. `dist/` is git-ignored, so it never pollutes the
-repository.
+needs none of `go`, `glibc`, or a Go runtime. The file names are exactly what the
+plugin looks for, so copying the matching binary into the installed package's
+`dist/` is enough — no `binaryPath` needed. `dist/` is git-ignored, so it never
+pollutes the repository.
 
 For release automation, the same matrix is a one-line GitHub Actions step
 (`CGO_ENABLED=0 GOOS=… GOARCH=… go build -trimpath -ldflags="-s -w"`), and the
@@ -126,11 +128,12 @@ The bundle row accepts three fields:
 
 | Field | Default | Description |
 |---|---|---|
-| `binaryPath` | `markx` | The `markx` executable: a `PATH` name or an absolute path. |
+| `binaryPath` | auto-detected | The `markx` executable: a `PATH` name or an absolute path. When unset, the plugin uses `dist/markx-<os>-<arch>[.exe]` beside the package, then the package root, then a `markx` on `PATH`. |
 | `timeoutMs` | `15000` | Cooperative tool-call timeout budget; the caller's abort signal is forwarded to the process tree. |
 | `maxReadChars` | `40000` | Cap on the text one `markx_read` returns; a longer whole-file read is truncated with a note to read sections by id. |
 
-Override in the profile's `cordis.patch.yml` (later layers win):
+Override in the profile's `cordis.patch.yml` (later layers win), only when the
+binary lives somewhere the auto-detection does not cover:
 
 ```yaml
 - id: markx

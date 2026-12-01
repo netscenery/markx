@@ -21,6 +21,10 @@
  * @module dsh-markx
  */
 
+import { existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
 import { runAgent } from './agent.js'
 
 /** Cordis plugin name used by loader diagnostics. */
@@ -29,9 +33,47 @@ export const name = 'dsh-markx'
 /** Services required by the tool suite (all provided by `@deepseek-ai/dsh-base`). */
 export const inject = ['tools', 'systemPrompt', 'subprocess']
 
+/** Last-resort resolution: a `markx` executable already on PATH. */
 const DEFAULT_BINARY_PATH = 'markx'
 const DEFAULT_TIMEOUT_MS = 15_000
 const DEFAULT_MAX_READ_CHARS = 40_000
+
+/** Go's GOOS names for the Node platform this plugin runs on. */
+const GOOS = { win32: 'windows', darwin: 'darwin', linux: 'linux' }
+/** Go's GOARCH names for the Node architecture this plugin runs on. */
+const GOARCH = { x64: 'amd64', arm64: 'arm64', ia32: '386' }
+
+/**
+ * Directory holding this plugin's own files, so a binary shipped beside the
+ * package is found without a machine-specific absolute path in configuration.
+ * Both spellings occur: the package root (a hand-placed build) and `dist/`
+ * (what `scripts/build.sh` and the release workflow emit).
+ */
+const PACKAGE_DIR = dirname(fileURLToPath(import.meta.url))
+
+/**
+ * Locate the markx executable. `config.binaryPath` always wins; otherwise the
+ * platform-named build shipped beside this package is used, and only when none
+ * exists does resolution fall back to a `markx` on PATH. The first existing
+ * candidate wins, because a spawn against a missing file fails at call time
+ * with a less actionable message than the start error this keeps for the
+ * genuinely-nothing-installed case.
+ *
+ * @param {string | undefined} configured - `config.binaryPath`, when the operator set one.
+ * @returns {string} an absolute path to a shipped build, or a bare `markx` name.
+ */
+function resolveBinaryPath(configured) {
+  if (typeof configured === 'string' && configured.trim().length > 0) return configured
+  const os = GOOS[process.platform]
+  const arch = GOARCH[process.arch]
+  if (os !== undefined && arch !== undefined) {
+    const file = `markx-${os}-${arch}${process.platform === 'win32' ? '.exe' : ''}`
+    for (const candidate of [join(PACKAGE_DIR, 'dist', file), join(PACKAGE_DIR, file)]) {
+      if (existsSync(candidate)) return candidate
+    }
+  }
+  return DEFAULT_BINARY_PATH
+}
 
 const EDIT_OP_TYPES = [
   'section.rename',
@@ -508,20 +550,21 @@ function formatEdit(value) {
 }
 
 /**
- * Register the markx tool suite. The `markx` binary is resolved from
- * `config.binaryPath` (default: `markx` on PATH), so registration succeeds even
- * when the binary is not yet installed — a missing binary fails the first tool
- * call, not plugin load. `markx_edit` writes through `ctx.fs`, which is read at
- * call time (not injected) so a composition without a filesystem still gets the
- * four read-only tools.
+ * Register the markx tool suite. The executable is located by
+ * {@link resolveBinaryPath}: `config.binaryPath` when set, else the
+ * platform-named build shipped beside this package (`dist/` first), else a
+ * `markx` on PATH. Resolution happens at load, is non-throwing, and never
+ * stats the binary's usability, so registration succeeds even when nothing is
+ * installed — a missing binary fails the first tool call, not plugin load.
+ * `markx_edit` writes through `ctx.fs`, which is read at call time (not
+ * injected) so a composition without a filesystem still gets the four
+ * read-only tools.
  *
  * @param {import('@deepseek-ai/cordis').Context} ctx - plugin context; registrations are effects scoped to this plugin.
  * @param {{ binaryPath?: string, timeoutMs?: number, maxReadChars?: number }} [config] - raw plugin config.
  */
 export function apply(ctx, config = {}) {
-  const binaryPath = typeof config.binaryPath === 'string' && config.binaryPath.trim().length > 0
-    ? config.binaryPath
-    : DEFAULT_BINARY_PATH
+  const binaryPath = resolveBinaryPath(config.binaryPath)
   const timeoutMs = positiveInt(config.timeoutMs ?? DEFAULT_TIMEOUT_MS, 'timeoutMs')
   const maxReadChars = positiveInt(config.maxReadChars ?? DEFAULT_MAX_READ_CHARS, 'maxReadChars')
 

@@ -1,6 +1,6 @@
 {
   "name": "dsh-markx",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Structured Markdown tools for DeepSeek Harness: markx_outline, markx_read, markx_links, markx_diagnostics, and markx_edit, backed by the MarkX engine, so the model reads and edits Markdown by section id instead of whole files.",
   "type": "module",
   "main": "index.js",
@@ -8,7 +8,8 @@
     "index.js",
     "agent.js",
     "cordis.patch.yml",
-    "README.md"
+    "README.md",
+    "dist/*"
   ],
   "dsh": {
     "bundle": {

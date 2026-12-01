@@ -1,10 +1,16 @@
 # dsh-markx bundle: insert the markx tool-suite plugin over the profile root.
 # The plugin requires the services mounted by @deepseek-ai/dsh-base
 # (ctx.tools, ctx.subprocess, ctx.systemPrompt), which every dsh profile already
-# loads. The markx Go binary is resolved at call time, not load time.
+# loads. The markx executable is resolved at plugin load, not install time, and
+# needs no configuration in the common case: the plugin looks for the build
+# shipped beside this package (`dist/markx-<os>-<arch>[.exe]`, then the package
+# root) and only falls back to a `markx` on PATH when neither exists.
+#
+# Override only for an install that keeps its binary elsewhere:
+#   config:
+#     binaryPath: /absolute/path/to/markx
+#     timeoutMs: 15000    # cooperative tool-call timeout budget (ms)
+#     maxReadChars: 40000 # whole-file markx_read truncation limit
 - insert:
     - id: markx
       name: dsh-markx
-      # config:
-      #   binaryPath: markx   # path to the markx CLI (on PATH, or an absolute path)
-      #   timeoutMs: 15000    # cooperative tool-call timeout budget (ms)
