@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Eye, Code, Save } from 'lucide-react';
 import { useMirror } from '../context';
+import { documentBody } from '../editor/document';
 import { TiptapEditor } from './TiptapEditor';
 
 export function DocumentWorkspace() {
@@ -11,7 +12,9 @@ export function DocumentWorkspace() {
     dirty,
     defaultEditMode,
     setDraft,
+    setEditorBody,
     saveCurrentDocument,
+    exportNumberedDocument,
     mirror,
     showHeadingNumbers,
     setShowHeadingNumbers,
@@ -22,6 +25,28 @@ export function DocumentWorkspace() {
   const [savePath, setSavePath] = useState(filePath ?? '');
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  async function exportNumbered() {
+    if (saving) return;
+    const base = filePath || (serverMode === 'server' ? savePath.trim() : '');
+    if (serverMode !== 'desktop' && !base) {
+      setMessage('Enter a path under the server root before exporting.');
+      return;
+    }
+    const path =
+      serverMode === 'desktop'
+        ? null
+        : base.replace(/\.(markdown|md)$/i, '') + '.numbered.md';
+    setSaving(true);
+    setMessage(null);
+    try {
+      setMessage(`Exported ${await exportNumberedDocument(path)}`);
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Export failed.');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function save(as = false) {
     if (saving) return;
@@ -101,6 +126,15 @@ export function DocumentWorkspace() {
               />
               Number headings
             </label>
+            <button
+              type="button"
+              onClick={() => {
+                void exportNumbered();
+              }}
+              disabled={saving}
+            >
+              Export numbered Markdown
+            </button>
           </div>
           <div className="flex items-center gap-3">
             <button
@@ -158,12 +192,12 @@ export function DocumentWorkspace() {
         )}
       </div>
       <TiptapEditor
-        value={markdown}
+        value={documentBody(markdown)}
         editable={editing}
         visible={surface === 'rendered'}
         sections={mirror?.sections ?? []}
         numbered={showHeadingNumbers}
-        onChange={setDraft}
+        onChange={setEditorBody}
         onActiveSection={setActiveSectionId}
       />
       {surface === 'source' && (

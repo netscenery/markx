@@ -1,7 +1,13 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import type { DiffResult, EditOperation, MirrorJSON, Section } from './types';
 import { getServerInfo, parseFile, parseContent, applyEdits as applyEditsAPI, saveMarkdown, type ServerInfo } from './api';
-import { rewriteSectionLinks } from './editor/markdown';
+import {
+  readHeadingNumbering,
+  replaceDocumentBody,
+  writeHeadingNumbering,
+} from './editor/document';
+import { slugify, rewriteSectionLinks } from './editor/markdown';
+import { materializeHeadingNumbers } from './editor/numbering';
 
 interface MirrorContextValue {
   mirror: MirrorJSON | null;
@@ -10,6 +16,8 @@ interface MirrorContextValue {
   showHeadingNumbers: boolean;
   setShowHeadingNumbers: (value: boolean) => void;
   setDraft: (value: string, sectionIds?: (string | null)[]) => void;
+  setEditorBody: (body: string, sectionIds?: (string | null)[]) => void;
+  exportNumberedDocument: (path: string | null) => Promise<string>;
   filePath: string | null;
   serverMode: 'server' | 'static' | 'desktop';
   loading: boolean;
@@ -58,7 +66,27 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     ++parseRequestRef.current;
     draftRef.current = content;
     setMarkdown(content);
+    setShowHeadingNumbers(readHeadingNumbering(content));
     setDirty(content !== savedRef.current);
+  }, []);
+
+  const setEditorBody = useCallback((body: string, sectionIds?: (string | null)[]) => {
+    setDraft(replaceDocumentBody(draftRef.current, body), sectionIds);
+  }, [setDraft]);
+
+  const setHeadingNumbering = useCallback((enabled: boolean) => {
+    const next = writeHeadingNumbering(draftRef.current, enabled);
+    if (next === draftRef.current) {
+      setShowHeadingNumbers(enabled);
+      return;
+    }
+    setDraft(next);
+  }, [setDraft]);
+
+  const exportNumberedDocument = useCallback(async (path: string | null) => {
+    const result = await saveMarkdown(path, materializeHeadingNumbers(draftRef.current));
+    if (!result?.path) throw new Error('Export cancelled.');
+    return result.path;
   }, []);
 
   const loadMirror = useCallback((m: MirrorJSON, md: string, path?: string) => {
@@ -70,6 +98,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     mirrorRef.current = m;
     setMirror(m);
     setMarkdown(md);
+    setShowHeadingNumbers(readHeadingNumbering(md));
     setFilePath(path ?? null);
     setActiveSectionId(null);
     setLastDiff(null);
@@ -93,6 +122,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
       mirrorRef.current = result.mirror;
       setMirror(result.mirror);
       setMarkdown(result.markdown);
+      setShowHeadingNumbers(readHeadingNumbering(result.markdown));
       setFilePath(null);
       setActiveSectionId(result.mirror.sections[0]?.id ?? null);
       setLastDiff(null);
@@ -251,7 +281,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
 
   return (
     <MirrorContext.Provider value={{
-      mirror, markdown, documentSession, showHeadingNumbers, setShowHeadingNumbers, setDraft, filePath, serverMode, loading, error, dirty, isNewDocument, defaultEditMode, lastDiff,
+      mirror, markdown, documentSession, showHeadingNumbers, setShowHeadingNumbers: setHeadingNumbering, setDraft, setEditorBody, exportNumberedDocument, filePath, serverMode, loading, error, dirty, isNewDocument, defaultEditMode, lastDiff,
       activeSectionId, setActiveSectionId, loadMirror, newDocument, openFile, openFileContent, updateMarkdownContent, applyEditOperations, saveCurrentDocument,
     }}>
       {children}
@@ -342,15 +372,6 @@ function uniqueBy<T>(items: T[], key: (item: T) => string) {
 function parentTitleNorm(section: Section, sections: Section[]) {
   if (!section.parent_id) return '';
   return sections.find(candidate => candidate.id === section.parent_id)?.title_norm ?? '';
-}
-
-function slugify(text: string) {
-  return text
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
-    .replace(/[\s_-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
 }
 
 export function useMirror() {

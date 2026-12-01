@@ -17,7 +17,7 @@ const processor = unified()
   });
 
 // Structural subset shared by mdast nodes; unknown nodes retain their source range.
-interface MarkdownNode {
+export interface MarkdownNode {
   type: string;
   children?: MarkdownNode[];
   value?: string;
@@ -274,31 +274,69 @@ export function serializeMarkdown(doc: JSONContent): string {
   return processor.stringify(tree as unknown as Root);
 }
 
+export function markdownTree(source: string): MarkdownNode {
+  return processor.parse(source) as unknown as MarkdownNode;
+}
+
+export function slugify(text: string) {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+    .replace(/[\s_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function retargetLinks(
+  source: string,
+  fromHref: string,
+  toHref: string,
+): string {
+  if (fromHref === toHref) return source;
+  return rewriteLinks(source, (node) =>
+    node.url === fromHref ? { ...node, url: toHref } : null,
+  );
+}
+
 export function rewriteSectionLinks(
   source: string,
-  targets: Map<string, { href: string; title: string; previousTitle: string }>,
+  targets: Map<
+    string,
+    { href: string; title: string; previousTitle: string; aliases?: string[] }
+  >,
+): string {
+  return rewriteLinks(source, (node) => {
+    const target = targets.get(node.url ?? '');
+    if (!target) return null;
+    const label = node.children?.[0];
+    const automatic =
+      node.children?.length === 1 &&
+      label?.type === 'text' &&
+      (label.value === target.previousTitle ||
+        target.aliases?.includes(label.value ?? ''));
+    return {
+      ...node,
+      url: target.href,
+      children: automatic
+        ? [{ type: 'text', value: target.title }]
+        : node.children,
+    };
+  });
+}
+
+function rewriteLinks(
+  source: string,
+  update: (node: MarkdownNode) => MarkdownNode | null,
 ): string {
   const tree = processor.parse(source);
   const edits: { start: number; end: number; value: string }[] = [];
   function visit(node: MarkdownNode) {
-    const target =
-      node.type === 'link' ? targets.get(node.url ?? '') : undefined;
+    const updated = node.type === 'link' ? update(node) : null;
     if (
-      target &&
+      updated &&
       node.position?.start.offset !== undefined &&
       node.position.end.offset !== undefined
     ) {
-      const automatic =
-        node.children?.length === 1 &&
-        node.children[0].type === 'text' &&
-        node.children[0].value === target.previousTitle;
-      const updated = {
-        ...node,
-        url: target.href,
-        children: automatic
-          ? [{ type: 'text', value: target.title }]
-          : node.children,
-      };
       const value = processor
         .stringify({
           type: 'root',

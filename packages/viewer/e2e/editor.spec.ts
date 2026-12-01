@@ -285,6 +285,59 @@ test('Chinese composition, system menu undo, and save as keep the latest draft',
   expect(await readFile(path, 'utf8')).toContain('正文中文');
 });
 
+test('heading numbering survives reopen and numbered export strips old prefixes', async ({
+  page,
+}) => {
+  const dir = await mkdtemp('/private/tmp/markx-e2e-');
+  const path = `${dir}/numbered.md`;
+  await document(page, '# Title\n\n## 9.9 Second\n\n[Second](#99-second)\n');
+  await page.getByLabel('Number headings').check();
+  await page.getByLabel('Save path').fill(path);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Saved');
+  const saved = await readFile(path, 'utf8');
+  expect(saved).toContain('heading_numbering: true');
+  expect(saved).toContain('## 9.9 Second');
+  expect(saved).not.toContain('## 1.1');
+  await page.getByRole('button', { name: 'Export numbered Markdown' }).click();
+  await expect(page.getByRole('status')).toContainText('Exported');
+  expect(await readFile(`${dir}/numbered.numbered.md`, 'utf8')).toContain(
+    '## 1.1 Second',
+  );
+  await page.goto('/');
+  await page.getByPlaceholder('/path/to/file.md').fill(path);
+  await page.getByRole('button', { name: 'Go', exact: true }).click();
+  await expect(page.getByLabel('Number headings')).toBeChecked();
+  expect(await source(page)).toContain('## 9.9 Second');
+  await expect(page.locator('.markx-editor h2')).toHaveAttribute(
+    'data-number',
+    '1.1',
+  );
+});
+
+test('section search inserts a numbered label and broken links can be repaired', async ({
+  page,
+}) => {
+  await document(page, '# Title\n\n## Alpha\n\n## Beta\n\n[gone](#missing)\n');
+  const editor = page.getByRole('textbox', { name: 'Document editor' });
+  await editor.locator('p').last().click();
+  await page.getByRole('button', { name: 'Link', exact: true }).click();
+  await page.getByLabel('Search sections').fill('beta');
+  await page.getByLabel('Link label').selectOption('number');
+  await page
+    .locator('.markx-link-picker')
+    .getByRole('button', { name: '1.2 Beta', exact: true })
+    .click();
+  expect(await source(page)).toContain('[1.2 Beta](#beta)');
+  await page.getByLabel('Repair target for #missing').selectOption({
+    label: '1.1 Alpha',
+  });
+  await page.getByRole('button', { name: 'Repair #missing' }).click();
+  await expect
+    .poll(async () => source(page))
+    .toContain('[gone](#alpha)');
+});
+
 test('Mermaid renders while retaining its source', async ({ page }) => {
   await document(page, '```mermaid\ngraph TD\nA --> B\n```\n');
   await expect(page.locator('.markx-editor svg')).toBeVisible();

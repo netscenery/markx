@@ -14,7 +14,7 @@ import {
   Redo2,
   Type,
 } from 'lucide-react';
-import { parseMarkdown, serializeMarkdown } from '../editor/markdown';
+import { parseMarkdown, serializeMarkdown, slugify } from '../editor/markdown';
 import { editorExtensions, structureKey } from '../editor/extensions';
 import { setParagraph } from '../editor/commands';
 import type { Section } from '../types';
@@ -41,6 +41,8 @@ export function TiptapEditor({
   const emitted = useRef(value);
   const [linkOpen, setLinkOpen] = useState(false);
   const [url, setUrl] = useState('');
+  const [sectionQuery, setSectionQuery] = useState('');
+  const [labelStyle, setLabelStyle] = useState<'title' | 'number'>('title');
   const [error, setError] = useState<string | null>(null);
   const [initialContent] = useState(() => parseMarkdown(value));
   const editor = useEditor({
@@ -379,19 +381,49 @@ export function TiptapEditor({
               Cancel
             </button>
           </form>
-          {sections.map((section) => (
-            <button
-              key={section.id}
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() =>
-                insertLink(`#${slugify(section.title)}`, section.title)
-              }
-            >
-              {numbered ? `${section.number} ` : ''}
-              {section.title}
-            </button>
-          ))}
+          <input
+            aria-label="Search sections"
+            value={sectionQuery}
+            onChange={(e) => setSectionQuery(e.target.value)}
+            placeholder="Search sections"
+          />
+          <select
+            aria-label="Link label"
+            value={labelStyle}
+            onChange={(e) =>
+              setLabelStyle(e.target.value as 'title' | 'number')
+            }
+          >
+            <option value="title">Title</option>
+            <option value="number">1.2 Title</option>
+          </select>
+          {sections
+            .filter((section) =>
+              section.title
+                .toLowerCase()
+                .includes(sectionQuery.trim().toLowerCase()),
+            )
+            .map((section) => {
+              const label =
+                labelStyle === 'number' && section.number
+                  ? `${section.number} ${section.title}`
+                  : section.title;
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() =>
+                    insertLink(`#${slugify(section.title)}`, label)
+                  }
+                >
+                  {numbered && section.number && (
+                    <span aria-hidden="true">{section.number} </span>
+                  )}
+                  {label}
+                </button>
+              );
+            })}
         </div>
       )}
       <EditorContent editor={editor} />
@@ -428,11 +460,3 @@ function Tool({
   );
 }
 
-function slugify(text: string) {
-  return text
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
-    .replace(/[\s_-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
