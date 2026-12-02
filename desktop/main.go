@@ -95,6 +95,13 @@ func editorMenu(app *App) *menu.Menu {
 	edit.AddText("Select All", keys.CmdOrCtrl("a"), func(_ *menu.CallbackData) {
 		emitMenuEvent(app, "markx:select-all")
 	})
+	edit.AddSeparator()
+	edit.AddText("Find...", keys.CmdOrCtrl("f"), func(_ *menu.CallbackData) {
+		emitMenuEvent(app, "markx:find")
+	})
+	edit.AddText("Replace...", keys.Combo("f", keys.CmdOrCtrlKey, keys.ShiftKey), func(_ *menu.CallbackData) {
+		emitMenuEvent(app, "markx:replace")
+	})
 	return edit
 }
 

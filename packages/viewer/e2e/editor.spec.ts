@@ -338,6 +338,40 @@ test('section search inserts a numbered label and broken links can be repaired',
     .toContain('[gone](#alpha)');
 });
 
+test('find and replace walks rendered matches and source syntax', async ({
+  page,
+}) => {
+  await document(page, 'alpha beta alpha\n\n## Second\n');
+  const editor = page.getByRole('textbox', { name: 'Document editor' });
+  await page.keyboard.press('ControlOrMeta+f');
+  const find = page.getByRole('textbox', { name: 'Find', exact: true });
+  await find.fill('alpha');
+  await expect(page.getByLabel('Find status')).toHaveText('1 of 2');
+  await expect(editor.locator('.markx-find-current')).toHaveCount(1);
+  await expect(editor.locator('.markx-find-match')).toHaveCount(1);
+  await find.press('Enter');
+  await expect(page.getByLabel('Find status')).toHaveText('2 of 2');
+  await find.press('Enter');
+  await expect(page.getByLabel('Find status')).toHaveText('1 of 2');
+  await page.getByRole('textbox', { name: 'Replace with' }).fill('A');
+  await page.getByRole('button', { name: 'Replace', exact: true }).click();
+  await expect(editor).toContainText('A beta alpha');
+  await page.getByRole('button', { name: 'Replace all', exact: true }).click();
+  await expect(editor).toContainText('A beta A');
+  await expect(page.getByLabel('Find status')).toHaveText('No matches');
+
+  await page.getByLabel('Source Markdown', { exact: true }).click();
+  await page.keyboard.press('ControlOrMeta+Shift+f');
+  await expect(page.getByRole('textbox', { name: 'Replace with' })).toBeFocused();
+  await find.fill('##');
+  await expect(page.getByLabel('Find status')).toHaveText('1 of 1');
+  await page.getByRole('textbox', { name: 'Replace with' }).fill('#');
+  await page.getByRole('button', { name: 'Replace', exact: true }).click();
+  const text = await page.getByLabel('Markdown source').inputValue();
+  expect(text).toContain('# Second');
+  expect(text).not.toContain('##');
+});
+
 test('Mermaid renders while retaining its source', async ({ page }) => {
   await document(page, '```mermaid\ngraph TD\nA --> B\n```\n');
   await expect(page.locator('.markx-editor svg')).toBeVisible();

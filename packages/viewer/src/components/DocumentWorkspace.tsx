@@ -1,8 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Eye, Code, Save } from 'lucide-react';
 import { useMirror } from '../context';
 import { documentBody } from '../editor/document';
-import { TiptapEditor } from './TiptapEditor';
+import {
+  findMatches,
+  replaceAllMatches,
+  replaceMatch,
+  wrapIndex,
+} from '../editor/find';
+import { TiptapEditor, type EditorFindHandle } from './TiptapEditor';
 
 export function DocumentWorkspace() {
   const {
@@ -25,6 +31,18 @@ export function DocumentWorkspace() {
   const [savePath, setSavePath] = useState(filePath ?? '');
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState('');
+  const [replaceText, setReplaceText] = useState('');
+  const [matchCase, setMatchCase] = useState(false);
+  const [findIndex, setFindIndex] = useState(0);
+  const [findCount, setFindCount] = useState(0);
+  const [revealToken, setRevealToken] = useState(0);
+  const editorRef = useRef<EditorFindHandle>(null);
+  const sourceRef = useRef<HTMLTextAreaElement>(null);
+  const findRef = useRef<HTMLInputElement>(null);
+  const replaceRef = useRef<HTMLInputElement>(null);
+  const sourceSeen = useRef<number | null>(null);
 
   async function exportNumbered() {
     if (saving) return;
@@ -70,6 +88,60 @@ export function DocumentWorkspace() {
     }
   }
 
+  function openFind(replace = false) {
+    setFindOpen(true);
+    setFindIndex(0);
+    requestAnimationFrame(() => {
+      const field = replace ? replaceRef.current : findRef.current;
+      field?.focus();
+      field?.select();
+    });
+  }
+
+  function closeFind() {
+    setFindOpen(false);
+  }
+
+  function step(delta: number) {
+    setFindIndex((index) => index + delta);
+    setRevealToken((token) => token + 1);
+  }
+
+  function replaceOne() {
+    if (!editing || !findQuery) return;
+    if (surface === 'source') {
+      const matches = findMatches(markdown, findQuery, matchCase);
+      const match = matches[wrapIndex(findIndex, matches.length)];
+      if (!match) return;
+      setDraft(replaceMatch(markdown, match, replaceText));
+    } else {
+      editorRef.current?.replace(findQuery, replaceText, matchCase, findIndex);
+    }
+    setRevealToken((token) => token + 1);
+  }
+
+  function replaceEvery() {
+    if (!editing || !findQuery) return;
+    if (surface === 'source') {
+      setDraft(
+        replaceAllMatches(markdown, findQuery, replaceText, matchCase).text,
+      );
+    } else {
+      editorRef.current?.replaceAll(findQuery, replaceText, matchCase);
+    }
+    setFindIndex(0);
+    setRevealToken((token) => token + 1);
+  }
+
+  const sourceCount =
+    surface === 'source' ? findMatches(markdown, findQuery, matchCase).length : 0;
+  const matchCount = surface === 'source' ? sourceCount : findCount;
+  const matchStatus = !findQuery
+    ? ''
+    : matchCount === 0
+      ? 'No matches'
+      : `${wrapIndex(findIndex, matchCount) + 1} of ${matchCount}`;
+
   useEffect(() => {
     const offSave = window.runtime?.EventsOn('markx:save', () => {
       void save();
@@ -80,10 +152,25 @@ export function DocumentWorkspace() {
     const offToggle = window.runtime?.EventsOn('markx:toggle-edit', () =>
       setEditing((v) => !v),
     );
+    const offFind = window.runtime?.EventsOn('markx:find', () => {
+      openFind(false);
+    });
+    const offReplace = window.runtime?.EventsOn('markx:replace', () => {
+      openFind(true);
+    });
     const keydown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
         void save(event.shiftKey);
+      } else if (
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === 'f'
+      ) {
+        event.preventDefault();
+        openFind(event.shiftKey);
+      } else if (event.key === 'Escape' && findOpen) {
+        event.preventDefault();
+        closeFind();
       }
     };
     window.addEventListener('keydown', keydown);
@@ -91,9 +178,25 @@ export function DocumentWorkspace() {
       offSave?.();
       offSaveAs?.();
       offToggle?.();
+      offFind?.();
+      offReplace?.();
       window.removeEventListener('keydown', keydown);
     };
   });
+
+  useEffect(() => {
+    if (surface !== 'source' || !findOpen) return;
+    const seen = sourceSeen.current;
+    sourceSeen.current = revealToken;
+    const field = sourceRef.current;
+    if (seen === null || seen === revealToken || !field || !findQuery) return;
+    const matches = findMatches(markdown, findQuery, matchCase);
+    const match = matches[wrapIndex(findIndex, matches.length)];
+    if (!match) return;
+    field.setSelectionRange(match.start, match.end);
+    const line = markdown.slice(0, match.start).split('\n').length;
+    field.scrollTop = Math.max(0, (line - 3) * 20);
+  }, [surface, findOpen, markdown, findQuery, matchCase, findIndex, revealToken]);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -126,6 +229,13 @@ export function DocumentWorkspace() {
               />
               Number headings
             </label>
+            <button
+              type="button"
+              aria-label="Find"
+              onClick={() => openFind(false)}
+            >
+              Find
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -190,18 +300,98 @@ export function DocumentWorkspace() {
             {message}
           </p>
         )}
+        {findOpen && (
+          <div className="markx-find" role="search" aria-label="Find and replace">
+            <input
+              ref={findRef}
+              aria-label="Find"
+              value={findQuery}
+              onChange={(e) => {
+                setFindQuery(e.target.value);
+                setFindIndex(0);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  step(e.shiftKey ? -1 : 1);
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  closeFind();
+                }
+              }}
+              placeholder="Find"
+            />
+            <input
+              ref={replaceRef}
+              aria-label="Replace with"
+              value={replaceText}
+              onChange={(e) => setReplaceText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  replaceOne();
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  closeFind();
+                }
+              }}
+              placeholder="Replace"
+            />
+            <label className="flex gap-2 items-center text-sm">
+              <input
+                type="checkbox"
+                checked={matchCase}
+                onChange={(e) => setMatchCase(e.target.checked)}
+              />
+              Match case
+            </label>
+            <span role="status" aria-label="Find status">
+              {matchStatus}
+            </span>
+            <button type="button" onClick={() => step(-1)} disabled={!matchCount}>
+              Previous
+            </button>
+            <button type="button" onClick={() => step(1)} disabled={!matchCount}>
+              Next
+            </button>
+            <button
+              type="button"
+              onClick={replaceOne}
+              disabled={!editing || !matchCount}
+            >
+              Replace
+            </button>
+            <button
+              type="button"
+              onClick={replaceEvery}
+              disabled={!editing || !matchCount}
+            >
+              Replace all
+            </button>
+            <button type="button" aria-label="Close find" onClick={closeFind}>
+              Close
+            </button>
+          </div>
+        )}
       </div>
       <TiptapEditor
+        ref={editorRef}
         value={documentBody(markdown)}
         editable={editing}
         visible={surface === 'rendered'}
         sections={mirror?.sections ?? []}
         numbered={showHeadingNumbers}
+        findQuery={findOpen && surface === 'rendered' ? findQuery : ''}
+        findCase={matchCase}
+        findIndex={findIndex}
+        revealToken={revealToken}
+        onFindCount={setFindCount}
         onChange={setEditorBody}
         onActiveSection={setActiveSectionId}
       />
       {surface === 'source' && (
         <textarea
+          ref={sourceRef}
           aria-label="Markdown source"
           readOnly={!editing}
           value={markdown}

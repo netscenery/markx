@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Slice } from '@tiptap/pm/model';
 import { closeHistory } from '@tiptap/pm/history';
@@ -16,26 +16,50 @@ import {
 } from 'lucide-react';
 import { parseMarkdown, serializeMarkdown, slugify } from '../editor/markdown';
 import { editorExtensions, structureKey } from '../editor/extensions';
+import { applyFind, replaceAllFind, replaceCurrentFind } from '../editor/find';
 import { setParagraph } from '../editor/commands';
 import type { Section } from '../types';
 
-export function TiptapEditor({
-  value,
-  editable,
-  visible,
-  sections,
-  numbered,
-  onChange,
-  onActiveSection,
-}: {
-  value: string;
-  editable: boolean;
-  visible: boolean;
-  sections: Section[];
-  numbered: boolean;
-  onChange: (value: string, sectionIds?: (string | null)[]) => void;
-  onActiveSection: (id: string | null) => void;
-}) {
+export type EditorFindHandle = {
+  replace: (
+    query: string,
+    replacement: string,
+    matchCase: boolean,
+    index: number,
+  ) => number;
+  replaceAll: (query: string, replacement: string, matchCase: boolean) => number;
+};
+
+export const TiptapEditor = forwardRef(function TiptapEditor(
+  {
+    value,
+    editable,
+    visible,
+    sections,
+    numbered,
+    findQuery,
+    findCase,
+    findIndex,
+    revealToken,
+    onFindCount,
+    onChange,
+    onActiveSection,
+  }: {
+    value: string;
+    editable: boolean;
+    visible: boolean;
+    sections: Section[];
+    numbered: boolean;
+    findQuery: string;
+    findCase: boolean;
+    findIndex: number;
+    revealToken: number;
+    onFindCount: (count: number) => void;
+    onChange: (value: string, sectionIds?: (string | null)[]) => void;
+    onActiveSection: (id: string | null) => void;
+  },
+  ref: Ref<EditorFindHandle>,
+) {
   const latest = useRef({ onChange, onActiveSection, sections });
   latest.current = { onChange, onActiveSection, sections };
   const emitted = useRef(value);
@@ -161,6 +185,37 @@ export function TiptapEditor({
   useEffect(() => {
     editor?.setEditable(editable, false);
   }, [editor, editable]);
+  const revealed = useRef<number | null>(null);
+  const findActive = useRef(false);
+  useImperativeHandle(
+    ref,
+    () => ({
+      replace(query, replacement, matchCase, index) {
+        if (!editor || editor.isDestroyed) return 0;
+        return replaceCurrentFind(editor, query, replacement, matchCase, index);
+      },
+      replaceAll(query, replacement, matchCase) {
+        if (!editor || editor.isDestroyed) return 0;
+        return replaceAllFind(editor, query, replacement, matchCase);
+      },
+    }),
+    [editor],
+  );
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    if (!findQuery && !findActive.current) return;
+    findActive.current = findQuery.length > 0;
+    const seen = revealed.current;
+    revealed.current = revealToken;
+    const result = applyFind(
+      editor,
+      findQuery,
+      findCase,
+      findIndex,
+      seen !== null && revealToken !== seen && findQuery.length > 0,
+    );
+    onFindCount(result.count);
+  }, [editor, findQuery, findCase, findIndex, revealToken, value, onFindCount]);
   useEffect(() => {
     const runtime = window.runtime;
     if (!editor || !runtime) return;
@@ -430,7 +485,7 @@ export function TiptapEditor({
       {error && <p role="alert">{error}</p>}
     </div>
   );
-}
+});
 
 function Tool({
   label,

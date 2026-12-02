@@ -16,7 +16,7 @@ func TestMenuCommandsEmitEditorEvents(t *testing.T) {
 
 	app := NewApp()
 	root := appMenu(app)
-	for _, label := range []string{"Save As...", "Undo", "Redo", "Cut", "Copy", "Delete", "Select All"} {
+	for _, label := range []string{"Save As...", "Undo", "Redo", "Cut", "Copy", "Delete", "Select All", "Find...", "Replace..."} {
 		item := findMenuItem(root.Items, label)
 		if item == nil || item.Click == nil {
 			t.Fatalf("menu item %q is missing a callback", label)
@@ -31,6 +31,8 @@ func TestMenuCommandsEmitEditorEvents(t *testing.T) {
 		"markx:copy",
 		"markx:delete",
 		"markx:select-all",
+		"markx:find",
+		"markx:replace",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("events = %v, want %v", got, want)

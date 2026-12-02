@@ -17,6 +17,66 @@ export const structureKey = new PluginKey<{
   numbered: boolean;
 }>('markxStructure');
 
+type FindState = {
+  matches: { from: number; to: number }[];
+  current: number;
+};
+
+export const findKey = new PluginKey<FindState>('markxFind');
+
+const FindHighlight = Extension.create({
+  name: 'findHighlight',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: findKey,
+        state: {
+          init: (): FindState => ({ matches: [], current: 0 }),
+          apply(tr, previous): FindState {
+            const meta = tr.getMeta(findKey);
+            if (meta) return meta;
+            if (!tr.docChanged) return previous;
+            return {
+              current: previous.current,
+              matches: previous.matches.map((match) => ({
+                from: tr.mapping.map(match.from, 1),
+                to: tr.mapping.map(match.to, -1),
+              })),
+            };
+          },
+        },
+        props: {
+          decorations(state) {
+            const data = findKey.getState(state);
+            if (!data?.matches.length) return DecorationSet.empty;
+            const marks = data.matches.flatMap((match, index) => {
+              if (
+                match.from < 0 ||
+                match.to > state.doc.content.size ||
+                match.from >= match.to
+              )
+                return [];
+              const start = state.doc.resolve(match.from);
+              const end = state.doc.resolve(match.to);
+              if (!start.parent.inlineContent || start.start() !== end.start())
+                return [];
+              return [
+                Decoration.inline(match.from, match.to, {
+                  class:
+                    index === data.current
+                      ? 'markx-find-current'
+                      : 'markx-find-match',
+                }),
+              ];
+            });
+            return DecorationSet.create(state.doc, marks);
+          },
+        },
+      }),
+    ];
+  },
+});
+
 const Structure = Extension.create({
   name: 'markxStructure',
   addGlobalAttributes: () => [
@@ -179,5 +239,6 @@ export function editorExtensions() {
     Structure,
     HeadingEnter,
     SystemHistory,
+    FindHighlight,
   ];
 }
