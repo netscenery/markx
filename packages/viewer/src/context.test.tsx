@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { MirrorProvider, useMirror } from './context';
 import * as api from './api';
 import type { MirrorJSON } from './types';
+import { readRecovery, writeRecovery } from './editor/recovery';
 
 vi.mock('./api', () => ({
   getServerInfo: vi.fn(async () => ({ mode: 'server' })),
@@ -19,8 +20,12 @@ const mirror = {
 } as unknown as MirrorJSON;
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.clearAllMocks();
 });
+function readRecentStored() {
+  return JSON.parse(localStorage.getItem('markx.recent-files') ?? '[]');
+}
 function deferred<T>() {
   let resolve!: (v: T) => void;
   const promise = new Promise<T>((r) => {
@@ -80,6 +85,61 @@ it('saving a snapshot never clears edits made while saving', async () => {
   });
   expect(hook.result.current.markdown).toBe('newer draft');
   expect(hook.result.current.dirty).toBe(true);
+});
+
+it('restores an unsaved snapshot without touching the saved copy', async () => {
+  writeRecovery({
+    key: '/tmp/markx/saved.md',
+    path: '/tmp/markx/saved.md',
+    markdown: 'recovered text',
+    savedAt: 1,
+  });
+  const hook = await setup();
+  act(() => {
+    hook.result.current.loadMirror(
+      structuredClone(mirror),
+      'on disk',
+      '/tmp/markx/saved.md',
+    );
+  });
+  expect(hook.result.current.recoveryOffer?.key).toBe('/tmp/markx/saved.md');
+  await act(async () => {
+    await hook.result.current.restoreRecovery('/tmp/markx/saved.md');
+  });
+  expect(hook.result.current.markdown).toBe('recovered text');
+  expect(hook.result.current.dirty).toBe(true);
+  expect(readRecovery('/tmp/markx/saved.md')?.markdown).toBe('recovered text');
+});
+
+it('discards an unsaved snapshot and keeps the saved copy', async () => {
+  writeRecovery({
+    key: '/tmp/markx/saved.md',
+    path: '/tmp/markx/saved.md',
+    markdown: 'recovered text',
+    savedAt: 1,
+  });
+  const hook = await setup();
+  act(() => {
+    hook.result.current.loadMirror(
+      structuredClone(mirror),
+      'on disk',
+      '/tmp/markx/saved.md',
+    );
+  });
+  act(() => hook.result.current.discardRecovery('/tmp/markx/saved.md'));
+  expect(hook.result.current.markdown).toBe('on disk');
+  expect(hook.result.current.recoveryOffer).toBeNull();
+  expect(readRecovery('/tmp/markx/saved.md')).toBeNull();
+});
+
+it('remembers a saved directory path', async () => {
+  const hook = await setup();
+  vi.mocked(api.saveMarkdown).mockResolvedValueOnce({ path: '/tmp/markx/saved.md' });
+  await act(async () => {
+    await hook.result.current.saveCurrentDocument('/tmp/markx/saved.md');
+  });
+  expect(hook.result.current.recentFiles).toEqual(['/tmp/markx/saved.md']);
+  expect(readRecentStored()).toEqual(['/tmp/markx/saved.md']);
 });
 
 it('updates structure without saving and restores clean state on undo', async () => {

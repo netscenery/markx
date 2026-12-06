@@ -2,9 +2,11 @@ import { useCallback, useState, useRef } from 'react';
 import { useMirror } from '../context';
 import { openNativeFileDialog } from '../api';
 import type { MirrorJSON } from '../types';
+import { RecentFiles } from './RecentFiles';
+import { RecoveryChoices } from './RecoveryChoices';
 
 export function FileLoader() {
-  const { loadMirror, newDocument, openFile, openFileContent, serverMode, loading, error: ctxError } = useMirror();
+  const { loadMirror, newDocument, openFile, openFileContent, serverMode, loading, error: ctxError, recoverySnapshots } = useMirror();
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const filePickerRef = useRef<HTMLInputElement>(null);
@@ -263,6 +265,9 @@ export function FileLoader() {
           </button>
         </div>
       )}
+
+      <RecoveryChoices items={recoverySnapshots} />
+      <RecentFiles />
 
       {displayError && (
         <p className="text-sm text-red-600 dark:text-red-400">{displayError}</p>

@@ -32,6 +32,7 @@ declare global {
           OpenFileDialog: () => Promise<string>;
           SaveFileDialog: (defaultFilename: string) => Promise<string>;
           SaveMarkdown: (path: string, content: string) => Promise<SaveResult>;
+          SetRecentFiles: (paths: string[]) => Promise<void>;
         };
       };
     };

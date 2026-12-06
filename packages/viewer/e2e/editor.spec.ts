@@ -91,6 +91,66 @@ test('save immediately after typing writes latest input and reopens intact', asy
   expect((await reopened.json()).markdown).toBe(saved);
 });
 
+test('a saved file reopens from the recent list', async ({ page }) => {
+  const dir = await mkdtemp('/private/tmp/markx-e2e-');
+  const path = `${dir}/notes.md`;
+  await document(page, '# Notes\n\nhello recent');
+  await page.getByLabel('Save path').fill(path);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Saved');
+  const recent = page.getByRole('button', { name: 'Open recent notes.md' });
+  await expect(recent).toBeVisible();
+  await page.goto('/');
+  await recent.click();
+  await expect(page.getByRole('textbox', { name: 'Document editor' })).toContainText(
+    'hello recent',
+  );
+});
+
+test('unsaved edits can be restored after reload', async ({ page }) => {
+  const dir = await mkdtemp('/private/tmp/markx-e2e-');
+  const path = `${dir}/notes.md`;
+  await document(page, '# Notes\n\nhello');
+  await page.getByLabel('Save path').fill(path);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Saved');
+  const editor = page.getByRole('textbox', { name: 'Document editor' });
+  await editor.locator('p').click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' unsaved');
+  await expect(editor).toContainText('hello unsaved');
+  await page.reload();
+  await page.getByRole('button', { name: 'Restore unsaved changes to notes.md' }).click();
+  await expect(page.getByRole('textbox', { name: 'Document editor' })).toContainText(
+    'hello unsaved',
+  );
+  expect(await readFile(path, 'utf8')).not.toContain('unsaved');
+});
+
+test('discarding unsaved edits reopens the saved file', async ({ page }) => {
+  const dir = await mkdtemp('/private/tmp/markx-e2e-');
+  const path = `${dir}/notes.md`;
+  await document(page, '# Notes\n\nhello');
+  await page.getByLabel('Save path').fill(path);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Saved');
+  const editor = page.getByRole('textbox', { name: 'Document editor' });
+  await editor.locator('p').click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' unsaved');
+  await expect(editor).toContainText('hello unsaved');
+  await page.reload();
+  await page.getByRole('button', { name: 'Discard unsaved changes to notes.md' }).click();
+  await page.getByRole('button', { name: 'Open recent notes.md' }).click();
+  await expect(page.getByRole('textbox', { name: 'Document editor' })).toContainText('hello');
+  await expect(page.getByRole('textbox', { name: 'Document editor' })).not.toContainText(
+    'unsaved',
+  );
+  await expect(
+    page.getByRole('button', { name: 'Restore unsaved changes to notes.md' }),
+  ).toHaveCount(0);
+});
+
 test('empty source refreshes and saves', async ({ page }) => {
   const dir = await mkdtemp('/private/tmp/markx-e2e-');
   await document(page, '');

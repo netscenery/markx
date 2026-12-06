@@ -8,6 +8,21 @@ import {
 } from './editor/document';
 import { slugify, rewriteSectionLinks } from './editor/markdown';
 import { materializeHeadingNumbers } from './editor/numbering';
+import {
+  forgetRecentFile,
+  publishRecentFiles,
+  readRecentFiles,
+  rememberRecentFile,
+  samePaths,
+} from './editor/recent';
+import {
+  clearRecovery,
+  readAllRecovery,
+  readRecovery,
+  recoveryKey,
+  writeRecovery,
+  type RecoverySnapshot,
+} from './editor/recovery';
 
 interface MirrorContextValue {
   mirror: MirrorJSON | null;
@@ -19,6 +34,11 @@ interface MirrorContextValue {
   setEditorBody: (body: string, sectionIds?: (string | null)[]) => void;
   exportNumberedDocument: (path: string | null) => Promise<string>;
   filePath: string | null;
+  recentFiles: string[];
+  recoveryOffer: { key: string; savedAt: number } | null;
+  recoverySnapshots: RecoverySnapshot[];
+  restoreRecovery: (key: string) => Promise<void>;
+  discardRecovery: (key: string) => void;
   serverMode: 'server' | 'static' | 'desktop';
   loading: boolean;
   error: string | null;
@@ -43,6 +63,12 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
   const [mirror, setMirror] = useState<MirrorJSON | null>(null);
   const [markdown, setMarkdown] = useState('');
   const [filePath, setFilePath] = useState<string | null>(null);
+  const [recentFiles, setRecentFiles] = useState(readRecentFiles);
+  const [recoveryOffer, setRecoveryOffer] = useState<{
+    key: string;
+    savedAt: number;
+  } | null>(null);
+  const [recoverySnapshots, setRecoverySnapshots] = useState(readAllRecovery);
   const [serverMode, setServerMode] = useState<'server' | 'static' | 'desktop'>('static');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +85,24 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
   const mirrorRef = useRef<MirrorJSON | null>(null);
   const sessionRef = useRef(0);
   const sectionIdsRef = useRef<(string | null)[] | undefined>(undefined);
+  const filePathRef = useRef<string | null>(null);
+  const baselineRef = useRef<string | null>(null);
+  const recoveryOfferRef = useRef(recoveryOffer);
+  recoveryOfferRef.current = recoveryOffer;
+
+  function flushRecovery() {
+    if (!mirrorRef.current) return;
+    const key = recoveryKey(filePathRef.current);
+    if (recoveryOfferRef.current?.key === key) return;
+    const baseline = savedRef.current ?? baselineRef.current;
+    if (baseline === null || draftRef.current === baseline) return;
+    writeRecovery({
+      key,
+      path: filePathRef.current,
+      markdown: draftRef.current,
+      savedAt: Date.now(),
+    });
+  }
 
   const setDraft = useCallback((content: string, sectionIds?: (string | null)[]) => {
     if (draftRef.current === content) return;
@@ -83,6 +127,23 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     setDraft(next);
   }, [setDraft]);
 
+  const noteRecent = useCallback((path: string) => {
+    const next = rememberRecentFile(path);
+    if (!next) return;
+    setRecentFiles((current) => (samePaths(current, next) ? current : next));
+    publishRecentFiles(next);
+  }, []);
+
+  const dropRecent = useCallback((path: string) => {
+    const next = forgetRecentFile(path);
+    setRecentFiles((current) => (samePaths(current, next) ? current : next));
+    publishRecentFiles(next);
+  }, []);
+
+  useEffect(() => {
+    publishRecentFiles(readRecentFiles());
+  }, []);
+
   const exportNumberedDocument = useCallback(async (path: string | null) => {
     const result = await saveMarkdown(path, materializeHeadingNumbers(draftRef.current));
     if (!result?.path) throw new Error('Export cancelled.');
@@ -90,34 +151,51 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadMirror = useCallback((m: MirrorJSON, md: string, path?: string) => {
+    flushRecovery();
+    const nextPath = path ?? null;
     ++parseRequestRef.current;
     setDocumentSession(++sessionRef.current);
     draftRef.current = md;
     savedRef.current = md;
+    baselineRef.current = md;
+    filePathRef.current = nextPath;
     sectionIdsRef.current = undefined;
     mirrorRef.current = m;
     setMirror(m);
     setMarkdown(md);
     setShowHeadingNumbers(readHeadingNumbering(md));
-    setFilePath(path ?? null);
+    setFilePath(nextPath);
     setActiveSectionId(null);
     setLastDiff(null);
     setDirty(false);
     setIsNewDocument(!path);
     setDefaultEditMode(false);
     setError(null);
+    const snap = readRecovery(recoveryKey(nextPath));
+    if (snap && snap.markdown !== md) {
+      setRecoveryOffer({ key: snap.key, savedAt: snap.savedAt });
+    } else {
+      if (snap) clearRecovery(recoveryKey(nextPath));
+      setRecoveryOffer(null);
+    }
   }, []);
 
   const newDocument = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
+      if (filePathRef.current) flushRecovery();
+      clearRecovery('untitled');
+      setRecoverySnapshots(readAllRecovery());
+      setRecoveryOffer(null);
       const content = '# Untitled\n\n';
       const result = await parseContent(content, 'Untitled.md');
       ++parseRequestRef.current;
       setDocumentSession(++sessionRef.current);
       draftRef.current = result.markdown;
       savedRef.current = null;
+      baselineRef.current = result.markdown;
+      filePathRef.current = null;
       sectionIdsRef.current = undefined;
       mirrorRef.current = result.mirror;
       setMirror(result.mirror);
@@ -142,14 +220,16 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     try {
       const result = await parseFile(path);
       loadMirror(result.mirror, result.markdown, path);
+      noteRecent(path);
       setIsNewDocument(false);
       setDefaultEditMode(false);
     } catch (e) {
+      dropRecent(path);
       setError(e instanceof Error ? e.message : 'Failed to open file');
     } finally {
       setLoading(false);
     }
-  }, [loadMirror]);
+  }, [dropRecent, loadMirror, noteRecent]);
 
   const openFileContent = useCallback(async (content: string, filename: string) => {
     setLoading(true);
@@ -248,8 +328,13 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
       }
       const result = await saveMarkdown(targetPath, parsed.markdown);
       if (!result?.path) throw new Error('Save cancelled.');
+      noteRecent(result.path);
+      clearRecovery(recoveryKey(filePath));
+      if (result.path !== filePath) clearRecovery(result.path);
+      setRecoverySnapshots(readAllRecovery());
       if (session !== sessionRef.current) return result.path;
       savedRef.current = parsed.markdown;
+      baselineRef.current = parsed.markdown;
       if (draftRef.current === snapshot) {
         ++parseRequestRef.current;
         draftRef.current = parsed.markdown;
@@ -258,6 +343,8 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
         setMirror(parsed.mirror);
       }
       setFilePath(result.path);
+      filePathRef.current = result.path;
+      setRecoveryOffer(null);
       setDirty(draftRef.current !== parsed.markdown);
       setIsNewDocument(false);
       return result.path;
@@ -268,7 +355,48 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [filePath]);
+  }, [filePath, noteRecent]);
+
+  const restoreRecovery = useCallback(async (key: string) => {
+    const snap = readRecovery(key);
+    if (!snap) return;
+    if (snap.path && filePathRef.current !== snap.path) await openFile(snap.path);
+    const latest = readRecovery(key);
+    if (!latest) return;
+    setDraft(latest.markdown);
+    setRecoveryOffer(null);
+  }, [openFile, setDraft]);
+
+  const discardRecovery = useCallback((key: string) => {
+    clearRecovery(key);
+    setRecoveryOffer((current) => (current?.key === key ? null : current));
+    setRecoverySnapshots(readAllRecovery());
+  }, []);
+
+  useEffect(() => {
+    if (!mirror) return;
+    const key = recoveryKey(filePath);
+    const baseline = savedRef.current ?? baselineRef.current;
+    const pending = baseline !== null && draftRef.current !== baseline;
+    if (!pending) {
+      if (recoveryOffer?.key === key) return;
+      clearRecovery(key);
+      return;
+    }
+    if (recoveryOffer?.key === key) return;
+    const timer = window.setTimeout(() => flushRecovery(), 400);
+    return () => window.clearTimeout(timer);
+  }, [mirror, markdown, filePath, recoveryOffer]);
+
+  useEffect(() => {
+    const flush = () => flushRecovery();
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', flush);
+    };
+  }, []);
 
   useEffect(() => {
     getServerInfo().then((info: ServerInfo) => {
@@ -281,7 +409,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
 
   return (
     <MirrorContext.Provider value={{
-      mirror, markdown, documentSession, showHeadingNumbers, setShowHeadingNumbers: setHeadingNumbering, setDraft, setEditorBody, exportNumberedDocument, filePath, serverMode, loading, error, dirty, isNewDocument, defaultEditMode, lastDiff,
+      mirror, markdown, documentSession, showHeadingNumbers, setShowHeadingNumbers: setHeadingNumbering, setDraft, setEditorBody, exportNumberedDocument, filePath, recentFiles, recoveryOffer, recoverySnapshots, restoreRecovery, discardRecovery, serverMode, loading, error, dirty, isNewDocument, defaultEditMode, lastDiff,
       activeSectionId, setActiveSectionId, loadMirror, newDocument, openFile, openFileContent, updateMarkdownContent, applyEditOperations, saveCurrentDocument,
     }}>
       {children}

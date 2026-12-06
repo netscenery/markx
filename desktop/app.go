@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -10,8 +11,11 @@ import (
 	"netscenery.com/markx/core"
 )
 
+const recentFileLimit = 10
+
 type App struct {
-	ctx context.Context
+	ctx    context.Context
+	recent []string
 }
 
 func NewApp() *App {
@@ -20,6 +24,39 @@ func NewApp() *App {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+}
+
+func (a *App) SetRecentFiles(paths []string) {
+	cleaned := make([]string, 0, len(paths))
+	seen := map[string]bool{}
+	for _, path := range paths {
+		if path == "" || seen[path] || (!strings.Contains(path, "/") && !strings.Contains(path, "\\")) {
+			continue
+		}
+		seen[path] = true
+		cleaned = append(cleaned, path)
+		if len(cleaned) == recentFileLimit {
+			break
+		}
+	}
+	a.recent = cleaned
+	if a.ctx != nil {
+		runtime.MenuSetApplicationMenu(a.ctx, appMenu(a))
+	}
+}
+
+func recentLabel(path string, all []string) string {
+	base := filepath.Base(path)
+	duplicates := 0
+	for _, other := range all {
+		if filepath.Base(other) == base {
+			duplicates++
+		}
+	}
+	if duplicates < 2 {
+		return base
+	}
+	return filepath.Join(filepath.Base(filepath.Dir(path)), base)
 }
 
 type ParseResult struct {

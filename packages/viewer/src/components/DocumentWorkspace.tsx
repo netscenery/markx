@@ -9,6 +9,8 @@ import {
   wrapIndex,
 } from '../editor/find';
 import { TiptapEditor, type EditorFindHandle } from './TiptapEditor';
+import { RecoveryChoices } from './RecoveryChoices';
+import { recoveryKey, type RecoverySnapshot } from '../editor/recovery';
 
 export function DocumentWorkspace() {
   const {
@@ -23,6 +25,7 @@ export function DocumentWorkspace() {
     exportNumberedDocument,
     mirror,
     showHeadingNumbers,
+    recoveryOffer,
     setShowHeadingNumbers,
     setActiveSectionId,
   } = useMirror();
@@ -299,6 +302,20 @@ export function DocumentWorkspace() {
           <p role="status" className="mt-2 text-xs text-zinc-500">
             {message}
           </p>
+        )}
+        {recoveryOffer?.key === recoveryKey(filePath) && (
+          <div className="mt-3">
+            <RecoveryChoices
+              items={[
+                {
+                  key: recoveryOffer.key,
+                  path: filePath,
+                  markdown: '',
+                  savedAt: recoveryOffer.savedAt,
+                } satisfies RecoverySnapshot,
+              ]}
+            />
+          </div>
         )}
         {findOpen && (
           <div className="markx-find" role="search" aria-label="Find and replace">

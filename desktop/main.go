@@ -51,6 +51,18 @@ func appMenu(app *App) *menu.Menu {
 	fileMenu.AddText("Open...", keys.CmdOrCtrl("o"), func(_ *menu.CallbackData) {
 		emitMenuEvent(app, "markx:open-document")
 	})
+	recent := fileMenu.AddSubmenu("Open Recent")
+	if len(app.recent) == 0 {
+		empty := recent.AddText("No Recent Files", nil, nil)
+		empty.Disabled = true
+	} else {
+		for _, path := range app.recent {
+			path := path
+			recent.AddText(recentLabel(path, app.recent), nil, func(_ *menu.CallbackData) {
+				emitMenuEvent(app, "markx:open-recent", path)
+			})
+		}
+	}
 	fileMenu.AddSeparator()
 	fileMenu.AddText("Save", keys.CmdOrCtrl("s"), func(_ *menu.CallbackData) {
 		emitMenuEvent(app, "markx:save")

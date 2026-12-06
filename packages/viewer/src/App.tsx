@@ -7,6 +7,7 @@ import { DiagnosticPanel } from './components/DiagnosticPanel';
 import { DocumentInfo } from './components/DocumentInfo';
 import { LinkPanel } from './components/LinkPanel';
 import { DocumentWorkspace } from './components/DocumentWorkspace';
+import { RecentFiles } from './components/RecentFiles';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
@@ -40,7 +41,11 @@ function EditorLayout() {
       .catch(() => {});
   }
 
-  useDesktopMenuEvents(() => { void newDocument(); }, openDocument);
+  useDesktopMenuEvents(
+    () => { void newDocument(); },
+    openDocument,
+    (path) => { void openFile(path); },
+  );
 
   if (!mirror && loading) {
     return <EditorShell mirror={mirror} loading={loading} error={error}><span className="text-zinc-500 dark:text-zinc-400">Loading...</span></EditorShell>;
@@ -70,6 +75,7 @@ function EditorShell({ children, error, loading, mirror }: { children: ReactNode
         {mirror ? (
           <>
             <DocumentInfo />
+            <RecentFiles divided />
             <div className="border-t border-zinc-200 dark:border-zinc-800">
               <OutlinePanel />
             </div>
@@ -106,17 +112,26 @@ function EditorShell({ children, error, loading, mirror }: { children: ReactNode
   );
 }
 
-function useDesktopMenuEvents(onNewDocument: () => void, onOpenDocument: () => void) {
+function useDesktopMenuEvents(
+  onNewDocument: () => void,
+  onOpenDocument: () => void,
+  onOpenRecent: (path: string) => void,
+) {
   useEffect(() => {
     const runtime = window.runtime;
     if (!runtime) return;
     const offNewDocument = runtime.EventsOn('markx:new-document', onNewDocument);
     const offOpenDocument = runtime.EventsOn('markx:open-document', onOpenDocument);
+    const offOpenRecent = runtime.EventsOn('markx:open-recent', (...data: unknown[]) => {
+      const path = data[0];
+      if (typeof path === 'string' && path) onOpenRecent(path);
+    });
     return () => {
       offNewDocument();
       offOpenDocument();
+      offOpenRecent();
     };
-  }, [onNewDocument, onOpenDocument]);
+  }, [onNewDocument, onOpenDocument, onOpenRecent]);
 }
 
 export default function App() {
