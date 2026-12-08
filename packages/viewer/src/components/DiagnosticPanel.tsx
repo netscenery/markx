@@ -1,4 +1,5 @@
 import { useMirror } from '../context';
+import { applyDiagnosticFix } from '../editor/diagnostics';
 
 const severityOrder: Record<string, number> = { error: 0, warning: 1, info: 2, hint: 3 };
 const severityColors: Record<string, string> = {
@@ -15,7 +16,7 @@ const severityIcons: Record<string, string> = {
 };
 
 export function DiagnosticPanel() {
-  const { mirror } = useMirror();
+  const { markdown, mirror, setDraft } = useMirror();
   if (!mirror) return null;
 
   const sorted = [...mirror.diagnostics].sort(
@@ -50,6 +51,15 @@ export function DiagnosticPanel() {
                 <p className="text-xs opacity-60 mt-0.5">
                   Line {d.range.start_line}:{d.range.start_column}
                 </p>
+                {d.fix && (
+                  <button
+                    type="button"
+                    className="mt-1 max-w-full whitespace-normal text-left text-xs underline"
+                    onClick={() => setDraft(applyDiagnosticFix(markdown, d.fix!))}
+                  >
+                    {d.fix.label}
+                  </button>
+                )}
               </div>
             </div>
           </li>

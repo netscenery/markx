@@ -432,6 +432,24 @@ test('find and replace walks rendered matches and source syntax', async ({
   expect(text).not.toContain('##');
 });
 
+test('diagnostics explain structural issues and apply a deterministic fix', async ({
+  page,
+}) => {
+  await document(
+    page,
+    '# Title\n\n### Jump\n\n## Second\n\nSee section 1.2 for details.\n\n[1.1 Second](#second)\n\n[gone](#seco)\n',
+  );
+  await expect(page.getByText('Heading "Jump" jumps from level 1 to 3.')).toBeVisible();
+  await page.getByRole('button', { name: 'Change to heading level 2' }).click();
+  await expect.poll(() => source(page)).toContain('## Jump');
+  await page.getByRole('button', { name: 'Update link label to 1.2 Second' }).click();
+  await expect.poll(() => source(page)).toContain('[1.2 Second](#second)');
+  await page.getByRole('button', { name: 'Link section 1.2 to Second' }).click();
+  await expect.poll(() => source(page)).toContain('[section 1.2](#second)');
+  await page.getByRole('button', { name: 'Retarget link to Second' }).click();
+  await expect.poll(() => source(page)).toContain('[gone](#second)');
+});
+
 test('Mermaid renders while retaining its source', async ({ page }) => {
   await document(page, '```mermaid\ngraph TD\nA --> B\n```\n');
   await expect(page.locator('.markx-editor svg')).toBeVisible();

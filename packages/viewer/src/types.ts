@@ -55,14 +55,21 @@ export interface Link {
   status: string;
 }
 
+export interface DiagnosticFix {
+  label: string;
+  range: SourceRange;
+  replacement: string;
+}
+
 export interface Diagnostic {
   id: string;
   severity: string;
   code: string;
   message: string;
   range: SourceRange;
-  related_section_ids: string[];
+  related_section_ids?: string[];
   status: string;
+  fix?: DiagnosticFix;
 }
 
 export interface Document {

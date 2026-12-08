@@ -40,14 +40,14 @@ type Section struct {
 }
 
 type Block struct {
-	ID        string  `json:"id"`
-	SectionID string  `json:"section_id"`
-	Type      string  `json:"type"`
+	ID        string      `json:"id"`
+	SectionID string      `json:"section_id"`
+	Type      string      `json:"type"`
 	Range     SourceRange `json:"range"`
-	TextHash  string  `json:"text_hash"`
-	Status    string  `json:"status"`
-	Ordered   *bool   `json:"ordered,omitempty"`
-	Children  []Block `json:"children,omitempty"`
+	TextHash  string      `json:"text_hash"`
+	Status    string      `json:"status"`
+	Ordered   *bool       `json:"ordered,omitempty"`
+	Children  []Block     `json:"children,omitempty"`
 }
 
 type Link struct {
@@ -69,13 +69,20 @@ type LinkTarget struct {
 }
 
 type Diagnostic struct {
-	ID                string      `json:"id"`
-	Severity          string      `json:"severity"`
-	Code              string      `json:"code"`
-	Message           string      `json:"message"`
-	Range             SourceRange `json:"range"`
-	RelatedSectionIDs []string    `json:"related_section_ids,omitempty"`
-	Status            string      `json:"status"`
+	ID                string         `json:"id"`
+	Severity          string         `json:"severity"`
+	Code              string         `json:"code"`
+	Message           string         `json:"message"`
+	Range             SourceRange    `json:"range"`
+	RelatedSectionIDs []string       `json:"related_section_ids,omitempty"`
+	Status            string         `json:"status"`
+	Fix               *DiagnosticFix `json:"fix,omitempty"`
+}
+
+type DiagnosticFix struct {
+	Label       string      `json:"label"`
+	Range       SourceRange `json:"range"`
+	Replacement string      `json:"replacement"`
 }
 
 const (
@@ -86,13 +93,15 @@ const (
 	SeverityWarning = "warning"
 	SeverityInfo    = "info"
 
-	DiagDuplicateHeading      = "duplicate_heading"
-	DiagBrokenLink            = "broken_link"
+	DiagDuplicateHeading       = "duplicate_heading"
+	DiagBrokenLink             = "broken_link"
 	DiagHardCodedSectionNumber = "hard_coded_section_number"
-	DiagMissingHeadingText    = "missing_heading_text"
-	DiagUnstableAnchor        = "unstable_anchor"
-	DiagOrphanFootnote        = "orphan_footnote"
-	DiagUnsupportedMarkdown   = "unsupported_markdown"
+	DiagMissingHeadingText     = "missing_heading_text"
+	DiagUnstableAnchor         = "unstable_anchor"
+	DiagHeadingLevelJump       = "heading_level_jump"
+	DiagLinkLabelOutOfSync     = "link_label_out_of_sync"
+	DiagOrphanFootnote         = "orphan_footnote"
+	DiagUnsupportedMarkdown    = "unsupported_markdown"
 
 	LinkKindMarkdown = "markdown_link"
 	LinkKindAutolink = "autolink"
