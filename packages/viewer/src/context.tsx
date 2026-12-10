@@ -23,6 +23,15 @@ import {
   writeRecovery,
   type RecoverySnapshot,
 } from './editor/recovery';
+import {
+  commentDocumentKey,
+  commentLocator,
+  readComments,
+  rebindComments,
+  sameComments,
+  writeComments,
+  type SectionComment,
+} from './editor/comments';
 
 interface MirrorContextValue {
   mirror: MirrorJSON | null;
@@ -48,6 +57,9 @@ interface MirrorContextValue {
   lastDiff: DiffResult | null;
   activeSectionId: string | null;
   setActiveSectionId: (id: string | null) => void;
+  comments: SectionComment[];
+  addComment: (sectionId: string, body: string) => void;
+  deleteComment: (id: string) => void;
   loadMirror: (mirror: MirrorJSON, markdown: string, path?: string) => void;
   newDocument: () => Promise<void>;
   openFile: (path: string) => Promise<void>;
@@ -87,6 +99,9 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
   const sectionIdsRef = useRef<(string | null)[] | undefined>(undefined);
   const filePathRef = useRef<string | null>(null);
   const baselineRef = useRef<string | null>(null);
+  const [comments, setComments] = useState<SectionComment[]>([]);
+  const commentsRef = useRef<SectionComment[]>([]);
+  const commentsKeyRef = useRef<string | null>(null);
   const recoveryOfferRef = useRef(recoveryOffer);
   recoveryOfferRef.current = recoveryOffer;
 
@@ -186,6 +201,10 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     try {
       if (filePathRef.current) flushRecovery();
       clearRecovery('untitled');
+      writeComments('untitled', []);
+      commentsRef.current = [];
+      commentsKeyRef.current = 'untitled';
+      setComments([]);
       setRecoverySnapshots(readAllRecovery());
       setRecoveryOffer(null);
       const content = '# Untitled\n\n';
@@ -329,6 +348,12 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
       const result = await saveMarkdown(targetPath, parsed.markdown);
       if (!result?.path) throw new Error('Save cancelled.');
       noteRecent(result.path);
+      const nextCommentKey = commentDocumentKey(result.path);
+      const currentCommentKey = commentDocumentKey(filePathRef.current);
+      if (nextCommentKey !== currentCommentKey) {
+        writeComments(nextCommentKey, commentsRef.current);
+        if (currentCommentKey === 'untitled') writeComments('untitled', []);
+      }
       clearRecovery(recoveryKey(filePath));
       if (result.path !== filePath) clearRecovery(result.path);
       setRecoverySnapshots(readAllRecovery());
@@ -356,6 +381,49 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     }
   }, [filePath, noteRecent]);
+
+  const addComment = useCallback((sectionId: string, body: string) => {
+    const current = mirrorRef.current;
+    const section = current?.sections.find((item) => item.id === sectionId);
+    const trimmed = body.trim();
+    if (!current || !section || !trimmed) return;
+    const next = [
+      ...commentsRef.current,
+      {
+        id: `comment-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        sectionId,
+        body: trimmed,
+        createdAt: Date.now(),
+        ...commentLocator(section, current.sections),
+      },
+    ];
+    const key = commentDocumentKey(filePathRef.current);
+    commentsKeyRef.current = key;
+    commentsRef.current = next;
+    setComments(next);
+    writeComments(key, next);
+  }, []);
+
+  const deleteComment = useCallback((id: string) => {
+    const next = commentsRef.current.filter((comment) => comment.id !== id);
+    const key = commentDocumentKey(filePathRef.current);
+    commentsKeyRef.current = key;
+    commentsRef.current = next;
+    setComments(next);
+    writeComments(key, next);
+  }, []);
+
+  useEffect(() => {
+    if (!mirror) return;
+    const key = commentDocumentKey(filePath);
+    const source = commentsKeyRef.current === key ? commentsRef.current : readComments(key);
+    const rebound = rebindComments(source, mirror.sections);
+    commentsKeyRef.current = key;
+    if (sameComments(rebound, commentsRef.current) && source === commentsRef.current) return;
+    commentsRef.current = rebound;
+    setComments(rebound);
+    writeComments(key, rebound);
+  }, [mirror, filePath]);
 
   const restoreRecovery = useCallback(async (key: string) => {
     const snap = readRecovery(key);
@@ -410,7 +478,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
   return (
     <MirrorContext.Provider value={{
       mirror, markdown, documentSession, showHeadingNumbers, setShowHeadingNumbers: setHeadingNumbering, setDraft, setEditorBody, exportNumberedDocument, filePath, recentFiles, recoveryOffer, recoverySnapshots, restoreRecovery, discardRecovery, serverMode, loading, error, dirty, isNewDocument, defaultEditMode, lastDiff,
-      activeSectionId, setActiveSectionId, loadMirror, newDocument, openFile, openFileContent, updateMarkdownContent, applyEditOperations, saveCurrentDocument,
+      activeSectionId, setActiveSectionId, comments, addComment, deleteComment, loadMirror, newDocument, openFile, openFileContent, updateMarkdownContent, applyEditOperations, saveCurrentDocument,
     }}>
       {children}
     </MirrorContext.Provider>

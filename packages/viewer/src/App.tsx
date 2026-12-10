@@ -6,6 +6,7 @@ import { OutlinePanel } from './components/OutlinePanel';
 import { DiagnosticPanel } from './components/DiagnosticPanel';
 import { DocumentInfo } from './components/DocumentInfo';
 import { LinkPanel } from './components/LinkPanel';
+import { CommentPanel } from './components/CommentPanel';
 import { DocumentWorkspace } from './components/DocumentWorkspace';
 import { RecentFiles } from './components/RecentFiles';
 
@@ -78,6 +79,9 @@ function EditorShell({ children, error, loading, mirror }: { children: ReactNode
             <RecentFiles divided />
             <div className="border-t border-zinc-200 dark:border-zinc-800">
               <OutlinePanel />
+            </div>
+            <div className="border-t border-zinc-200 dark:border-zinc-800">
+              <CommentPanel />
             </div>
             <div className="border-t border-zinc-200 dark:border-zinc-800">
               <DiagnosticPanel />

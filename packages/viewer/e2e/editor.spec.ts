@@ -450,6 +450,44 @@ test('diagnostics explain structural issues and apply a deterministic fix', asyn
   await expect.poll(() => source(page)).toContain('[gone](#second)');
 });
 
+test('a section comment stays attached after rename and reopen', async ({ page }) => {
+  const dir = await mkdtemp('/private/tmp/markx-e2e-');
+  const path = `${dir}/notes.md`;
+  await document(page, '# Title\n\n## Second\n\nBody\n');
+  await page.getByLabel('Save path').fill(path);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Saved');
+  await page.getByRole('navigation').getByRole('button', { name: 'Second', exact: true }).click();
+  await page.getByLabel('Comment on Second').fill('Needs a source');
+  await page.getByRole('button', { name: 'Add comment', exact: true }).click();
+  await expect(page.getByLabel('Comments')).toContainText('Needs a source');
+
+  const heading = page.locator('.markx-editor h2');
+  await heading.click();
+  await heading.evaluate((el) => {
+    const range = window.document.createRange();
+    range.selectNodeContents(el);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+  });
+  await page.keyboard.insertText('Renamed');
+  const comments = page.getByLabel('Comments');
+  await expect(comments.getByRole('button', { name: 'Renamed', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Saved');
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Open recent notes.md' }).click();
+  await expect(page.getByLabel('Comments').getByRole('button', { name: 'Renamed', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Comments')).toContainText('Needs a source');
+  await page.getByRole('button', { name: 'Delete comment on Renamed' }).click();
+  await expect(page.getByLabel('Comments')).toContainText('No comments');
+  await page.reload();
+  await page.getByRole('button', { name: 'Open recent notes.md' }).click();
+  await expect(page.getByLabel('Comments')).toContainText('No comments');
+});
+
 test('Mermaid renders while retaining its source', async ({ page }) => {
   await document(page, '```mermaid\ngraph TD\nA --> B\n```\n');
   await expect(page.locator('.markx-editor svg')).toBeVisible();
