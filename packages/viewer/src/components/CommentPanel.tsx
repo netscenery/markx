@@ -43,6 +43,7 @@ export function CommentPanel() {
         >
           <textarea
             aria-label={`Comment on ${active.title || 'untitled section'}`}
+            data-comment-for={active.id}
             value={text}
             onChange={(event) => setText(event.target.value)}
             rows={2}

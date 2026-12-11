@@ -11,6 +11,7 @@ import { ImpactPanel } from './components/ImpactPanel';
 import { QualityPanel } from './components/QualityPanel';
 import { DocumentWorkspace } from './components/DocumentWorkspace';
 import { RecentFiles } from './components/RecentFiles';
+import { CommandPalette } from './components/CommandPalette';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
@@ -75,6 +76,7 @@ function EditorShell({ children, error, loading, mirror }: { children: ReactNode
   return (
     <div className="min-h-screen bg-white dark:bg-zinc-950 flex flex-col sm:flex-row">
       <aside className="w-full sm:w-72 shrink-0 border-r border-zinc-200 dark:border-zinc-800 overflow-y-auto sm:sticky top-0 max-h-64 sm:max-h-none sm:h-screen">
+        <CommandPalette />
         {mirror ? (
           <>
             <DocumentInfo />

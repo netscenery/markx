@@ -161,6 +161,18 @@ export function DocumentWorkspace() {
     const offReplace = window.runtime?.EventsOn('markx:replace', () => {
       openFind(true);
     });
+    const onPalette = (event: Event) => {
+      const command = (event as CustomEvent<string>).detail;
+      if (command === 'save') void save();
+      else if (command === 'save-as') void save(true);
+      else if (command === 'find') openFind(false);
+      else if (command === 'replace') openFind(true);
+      else if (command === 'toggle-edit') setEditing((value) => !value);
+      else if (command === 'rendered') setSurface('rendered');
+      else if (command === 'source') setSurface('source');
+      else if (command === 'export-numbered') void exportNumbered();
+    };
+    window.addEventListener('markx:command', onPalette);
     const keydown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
@@ -183,6 +195,7 @@ export function DocumentWorkspace() {
       offToggle?.();
       offFind?.();
       offReplace?.();
+      window.removeEventListener('markx:command', onPalette);
       window.removeEventListener('keydown', keydown);
     };
   });

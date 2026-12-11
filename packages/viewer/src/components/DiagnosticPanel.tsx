@@ -25,7 +25,7 @@ export function DiagnosticPanel() {
 
   if (sorted.length === 0) {
     return (
-      <div className="p-3">
+      <div className="p-3" aria-label="Diagnostics">
         <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-2 px-2">
           Diagnostics
         </h2>
@@ -35,7 +35,7 @@ export function DiagnosticPanel() {
   }
 
   return (
-    <div className="p-3">
+    <div className="p-3" aria-label="Diagnostics">
       <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-2 px-2">
         Diagnostics
         <span className="ml-2 text-zinc-400 dark:text-zinc-500 font-normal normal-case">{sorted.length}</span>

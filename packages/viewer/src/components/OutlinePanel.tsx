@@ -52,7 +52,7 @@ export function OutlinePanel() {
   }
 
   return (
-    <nav className="p-3">
+    <nav aria-label="Outline" className="p-3">
       <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-2 px-2">
         Outline
       </h2>

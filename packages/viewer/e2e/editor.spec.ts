@@ -535,6 +535,19 @@ test('a saved reference warns when its target content changes', async ({ page })
   );
 });
 
+test('the command palette opens source and jumps to a section', async ({ page }) => {
+  await document(page, '# Title\n\n## Second\n\nBody\n');
+  await page.keyboard.press('Control+k');
+  const command = page.getByRole('textbox', { name: 'Command', exact: true });
+  await command.fill('source');
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Markdown source')).toBeVisible();
+  await page.keyboard.press('Control+k');
+  await command.fill('Second');
+  await page.getByRole('option', { name: 'Go to Second' }).click();
+  await expect(page.getByLabel('Comment on Second')).toBeVisible();
+});
+
 test('Mermaid renders while retaining its source', async ({ page }) => {
   await document(page, '```mermaid\ngraph TD\nA --> B\n```\n');
   await expect(page.locator('.markx-editor svg')).toBeVisible();

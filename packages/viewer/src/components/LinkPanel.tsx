@@ -23,7 +23,7 @@ export function LinkPanel() {
   const brokenLinks = mirror.links.filter(link => isBrokenLink(link));
 
   return (
-    <div className="p-3">
+    <div className="p-3" aria-label="Links">
       <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-2 px-2">
         Links
         <span className="ml-2 text-zinc-400 dark:text-zinc-500 font-normal normal-case">{mirror.links.length}</span>
