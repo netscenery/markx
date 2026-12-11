@@ -1,4 +1,4 @@
-import { Component, useEffect, type ReactNode } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
 import { MirrorProvider, useMirror } from './context';
 import { openNativeFileDialog } from './api';
 import { FileLoader } from './components/FileLoader';
@@ -12,6 +12,7 @@ import { QualityPanel } from './components/QualityPanel';
 import { DocumentWorkspace } from './components/DocumentWorkspace';
 import { RecentFiles } from './components/RecentFiles';
 import { CommandPalette } from './components/CommandPalette';
+import { SettingsPage } from './components/SettingsPage';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
@@ -35,6 +36,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
 
 function EditorLayout() {
   const { mirror, documentSession, loading, error, newDocument, openFile, serverMode } = useMirror();
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   function openDocument() {
     if (serverMode !== 'desktop') return;
@@ -51,25 +53,37 @@ function EditorLayout() {
     (path) => { void openFile(path); },
   );
 
+  useEffect(() => {
+    const open = () => setSettingsOpen(true);
+    window.addEventListener('markx:show-settings', open);
+    return () => window.removeEventListener('markx:show-settings', open);
+  }, []);
+
+  useEffect(() => {
+    setSettingsOpen(false);
+  }, [documentSession]);
+
+  const shell = (child: ReactNode) => (
+    <EditorShell mirror={mirror} loading={loading} error={error}>{child}</EditorShell>
+  );
+
+  if (settingsOpen) {
+    return shell(<SettingsPage onClose={() => setSettingsOpen(false)} />);
+  }
+
   if (!mirror && loading) {
-    return <EditorShell mirror={mirror} loading={loading} error={error}><span className="text-zinc-500 dark:text-zinc-400">Loading...</span></EditorShell>;
+    return shell(<span className="text-zinc-500 dark:text-zinc-400">Loading...</span>);
   }
 
   if (!mirror) {
-    return (
-      <EditorShell mirror={mirror} loading={loading} error={error}>
-        <div className="w-full max-w-xl">
-          <FileLoader />
-        </div>
-      </EditorShell>
+    return shell(
+      <div className="w-full max-w-xl">
+        <FileLoader />
+      </div>,
     );
   }
 
-  return (
-    <EditorShell mirror={mirror} loading={loading} error={error}>
-      <DocumentWorkspace key={documentSession} />
-    </EditorShell>
-  );
+  return shell(<DocumentWorkspace key={documentSession} />);
 }
 
 function EditorShell({ children, error, loading, mirror }: { children: ReactNode; error: string | null; loading: boolean; mirror: ReturnType<typeof useMirror>['mirror'] }) {

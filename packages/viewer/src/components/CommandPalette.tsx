@@ -4,6 +4,7 @@ import { useMirror } from '../context';
 import { openNativeFileDialog } from '../api';
 import { filterCommands, runWorkspaceCommand, type PaletteCommand } from '../editor/palette';
 import { recentFileLabel } from '../editor/recent';
+import { showSettings } from '../editor/settings';
 import type { Section } from '../types';
 
 interface RunnableCommand extends PaletteCommand {
@@ -100,7 +101,7 @@ export function CommandPalette() {
 
   return (
     <>
-      <div className="border-b border-zinc-200 p-3 dark:border-zinc-800">
+      <div className="flex gap-3 border-b border-zinc-200 p-3 dark:border-zinc-800">
         <button
           type="button"
           aria-label="Commands"
@@ -112,6 +113,9 @@ export function CommandPalette() {
           }}
         >
           Commands
+        </button>
+        <button type="button" className="text-sm" onClick={showSettings}>
+          Settings
         </button>
       </div>
       {open &&
@@ -220,6 +224,7 @@ function buildCommands({
   const open = sections.length > 0;
   const commands: RunnableCommand[] = [
     { id: 'new', title: 'New document', group: 'File', run: onNew },
+    { id: 'settings', title: 'Settings', group: 'Editor', keywords: 'preferences numbering', run: showSettings },
   ];
   if (canOpen) {
     commands.push({ id: 'open', title: 'Open document', group: 'File', run: onOpen });

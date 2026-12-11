@@ -548,6 +548,32 @@ test('the command palette opens source and jumps to a section', async ({ page })
   await expect(page.getByLabel('Comment on Second')).toBeVisible();
 });
 
+test('workspace settings number new documents and reopen files for editing', async ({
+  page,
+}) => {
+  const dir = await mkdtemp('/private/tmp/markx-e2e-');
+  const path = `${dir}/notes.md`;
+  await document(page, '# Title\n\nBody\n');
+  await page.getByLabel('Save path').fill(path);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Saved');
+  await page.keyboard.press('Control+k');
+  const command = page.getByRole('textbox', { name: 'Command', exact: true });
+  await command.fill('settings');
+  await page.keyboard.press('Enter');
+  await page.getByLabel('Number headings in new documents').check();
+  await page.getByLabel('Open saved files in edit mode').check();
+  await page.getByRole('button', { name: 'Back to document' }).click();
+  await page.keyboard.press('Control+k');
+  await command.fill('New document');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.markx-editor h1')).toHaveAttribute('data-number', '1');
+  expect(await source(page)).toContain('heading_numbering: true');
+  await page.reload();
+  await page.getByRole('button', { name: 'Open recent notes.md' }).click();
+  await expect(page.getByRole('switch', { name: 'Edit' })).toBeChecked();
+});
+
 test('Mermaid renders while retaining its source', async ({ page }) => {
   await document(page, '```mermaid\ngraph TD\nA --> B\n```\n');
   await expect(page.locator('.markx-editor svg')).toBeVisible();

@@ -33,6 +33,11 @@ import {
   type SectionComment,
 } from './editor/comments';
 import { sectionContentHashes } from './editor/review';
+import {
+  readWorkspaceSettings,
+  writeWorkspaceSettings,
+  type WorkspaceSettings,
+} from './editor/settings';
 
 interface MirrorContextValue {
   mirror: MirrorJSON | null;
@@ -62,6 +67,8 @@ interface MirrorContextValue {
   addComment: (sectionId: string, body: string) => void;
   deleteComment: (id: string) => void;
   sectionHashes: Record<string, string>;
+  workspaceSettings: WorkspaceSettings;
+  setWorkspaceSettings: (patch: Partial<WorkspaceSettings>) => void;
   loadMirror: (mirror: MirrorJSON, markdown: string, path?: string) => void;
   newDocument: () => Promise<void>;
   openFile: (path: string) => Promise<void>;
@@ -103,6 +110,9 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
   const baselineRef = useRef<string | null>(null);
   const [comments, setComments] = useState<SectionComment[]>([]);
   const [sectionHashes, setSectionHashes] = useState<Record<string, string>>({});
+  const [workspaceSettings, setWorkspaceSettingsState] = useState(readWorkspaceSettings);
+  const settingsRef = useRef(workspaceSettings);
+  settingsRef.current = workspaceSettings;
   const commentsRef = useRef<SectionComment[]>([]);
   const commentsKeyRef = useRef<string | null>(null);
   const recoveryOfferRef = useRef(recoveryOffer);
@@ -188,7 +198,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     setLastDiff(null);
     setDirty(false);
     setIsNewDocument(!path);
-    setDefaultEditMode(false);
+    setDefaultEditMode(settingsRef.current.openInEditMode);
     setError(null);
     const snap = readRecovery(recoveryKey(nextPath));
     if (snap && snap.markdown !== md) {
@@ -213,18 +223,21 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
       setRecoveryOffer(null);
       const content = '# Untitled\n\n';
       const result = await parseContent(content, 'Untitled.md');
+      const numbered = settingsRef.current.numberNewDocuments
+        ? writeHeadingNumbering(result.markdown, true)
+        : result.markdown;
       ++parseRequestRef.current;
       setDocumentSession(++sessionRef.current);
-      draftRef.current = result.markdown;
+      draftRef.current = numbered;
       savedRef.current = null;
-      baselineRef.current = result.markdown;
+      baselineRef.current = numbered;
       filePathRef.current = null;
       sectionIdsRef.current = undefined;
       mirrorRef.current = result.mirror;
       setMirror(result.mirror);
       setSectionHashes(sectionContentHashes(result.mirror.sections));
-      setMarkdown(result.markdown);
-      setShowHeadingNumbers(readHeadingNumbering(result.markdown));
+      setMarkdown(numbered);
+      setShowHeadingNumbers(readHeadingNumbering(numbered));
       setFilePath(null);
       setActiveSectionId(result.mirror.sections[0]?.id ?? null);
       setLastDiff(null);
@@ -246,7 +259,6 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
       loadMirror(result.mirror, result.markdown, path);
       noteRecent(path);
       setIsNewDocument(false);
-      setDefaultEditMode(false);
     } catch (e) {
       dropRecent(path);
       setError(e instanceof Error ? e.message : 'Failed to open file');
@@ -389,6 +401,12 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     }
   }, [filePath, noteRecent]);
 
+  const setWorkspaceSettings = useCallback((patch: Partial<WorkspaceSettings>) => {
+    const next = writeWorkspaceSettings({ ...settingsRef.current, ...patch });
+    settingsRef.current = next;
+    setWorkspaceSettingsState(next);
+  }, []);
+
   const addComment = useCallback((sectionId: string, body: string) => {
     const current = mirrorRef.current;
     const section = current?.sections.find((item) => item.id === sectionId);
@@ -485,7 +503,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
   return (
     <MirrorContext.Provider value={{
       mirror, markdown, documentSession, showHeadingNumbers, setShowHeadingNumbers: setHeadingNumbering, setDraft, setEditorBody, exportNumberedDocument, filePath, recentFiles, recoveryOffer, recoverySnapshots, restoreRecovery, discardRecovery, serverMode, loading, error, dirty, isNewDocument, defaultEditMode, lastDiff,
-      activeSectionId, setActiveSectionId, comments, addComment, deleteComment, sectionHashes, loadMirror, newDocument, openFile, openFileContent, updateMarkdownContent, applyEditOperations, saveCurrentDocument,
+      activeSectionId, setActiveSectionId, comments, addComment, deleteComment, sectionHashes, workspaceSettings, setWorkspaceSettings, loadMirror, newDocument, openFile, openFileContent, updateMarkdownContent, applyEditOperations, saveCurrentDocument,
     }}>
       {children}
     </MirrorContext.Provider>
