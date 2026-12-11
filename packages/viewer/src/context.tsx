@@ -32,6 +32,7 @@ import {
   writeComments,
   type SectionComment,
 } from './editor/comments';
+import { sectionContentHashes } from './editor/review';
 
 interface MirrorContextValue {
   mirror: MirrorJSON | null;
@@ -60,6 +61,7 @@ interface MirrorContextValue {
   comments: SectionComment[];
   addComment: (sectionId: string, body: string) => void;
   deleteComment: (id: string) => void;
+  sectionHashes: Record<string, string>;
   loadMirror: (mirror: MirrorJSON, markdown: string, path?: string) => void;
   newDocument: () => Promise<void>;
   openFile: (path: string) => Promise<void>;
@@ -100,6 +102,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
   const filePathRef = useRef<string | null>(null);
   const baselineRef = useRef<string | null>(null);
   const [comments, setComments] = useState<SectionComment[]>([]);
+  const [sectionHashes, setSectionHashes] = useState<Record<string, string>>({});
   const commentsRef = useRef<SectionComment[]>([]);
   const commentsKeyRef = useRef<string | null>(null);
   const recoveryOfferRef = useRef(recoveryOffer);
@@ -177,6 +180,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     sectionIdsRef.current = undefined;
     mirrorRef.current = m;
     setMirror(m);
+    setSectionHashes(sectionContentHashes(m.sections));
     setMarkdown(md);
     setShowHeadingNumbers(readHeadingNumbering(md));
     setFilePath(nextPath);
@@ -218,6 +222,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
       sectionIdsRef.current = undefined;
       mirrorRef.current = result.mirror;
       setMirror(result.mirror);
+      setSectionHashes(sectionContentHashes(result.mirror.sections));
       setMarkdown(result.markdown);
       setShowHeadingNumbers(readHeadingNumbering(result.markdown));
       setFilePath(null);
@@ -309,6 +314,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
       const result = await applyEditsAPI(filePath, markdown, filePath ?? mirror.document.path ?? 'untitled.md', operations, write);
       ++parseRequestRef.current;
       draftRef.current = result.markdown;
+      sectionIdsRef.current = result.mirror.sections.map((section) => section.id);
       mirrorRef.current = result.mirror;
       if (write) savedRef.current = result.markdown;
       setMirror(result.mirror);
@@ -369,6 +375,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
       }
       setFilePath(result.path);
       filePathRef.current = result.path;
+      setSectionHashes(sectionContentHashes(parsed.mirror.sections));
       setRecoveryOffer(null);
       setDirty(draftRef.current !== parsed.markdown);
       setIsNewDocument(false);
@@ -478,7 +485,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
   return (
     <MirrorContext.Provider value={{
       mirror, markdown, documentSession, showHeadingNumbers, setShowHeadingNumbers: setHeadingNumbering, setDraft, setEditorBody, exportNumberedDocument, filePath, recentFiles, recoveryOffer, recoverySnapshots, restoreRecovery, discardRecovery, serverMode, loading, error, dirty, isNewDocument, defaultEditMode, lastDiff,
-      activeSectionId, setActiveSectionId, comments, addComment, deleteComment, loadMirror, newDocument, openFile, openFileContent, updateMarkdownContent, applyEditOperations, saveCurrentDocument,
+      activeSectionId, setActiveSectionId, comments, addComment, deleteComment, sectionHashes, loadMirror, newDocument, openFile, openFileContent, updateMarkdownContent, applyEditOperations, saveCurrentDocument,
     }}>
       {children}
     </MirrorContext.Provider>

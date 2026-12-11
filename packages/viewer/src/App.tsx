@@ -7,6 +7,8 @@ import { DiagnosticPanel } from './components/DiagnosticPanel';
 import { DocumentInfo } from './components/DocumentInfo';
 import { LinkPanel } from './components/LinkPanel';
 import { CommentPanel } from './components/CommentPanel';
+import { ImpactPanel } from './components/ImpactPanel';
+import { QualityPanel } from './components/QualityPanel';
 import { DocumentWorkspace } from './components/DocumentWorkspace';
 import { RecentFiles } from './components/RecentFiles';
 
@@ -81,10 +83,16 @@ function EditorShell({ children, error, loading, mirror }: { children: ReactNode
               <OutlinePanel />
             </div>
             <div className="border-t border-zinc-200 dark:border-zinc-800">
+              <ImpactPanel />
+            </div>
+            <div className="border-t border-zinc-200 dark:border-zinc-800">
               <CommentPanel />
             </div>
             <div className="border-t border-zinc-200 dark:border-zinc-800">
               <DiagnosticPanel />
+            </div>
+            <div className="border-t border-zinc-200 dark:border-zinc-800">
+              <QualityPanel />
             </div>
             <div className="border-t border-zinc-200 dark:border-zinc-800">
               <LinkPanel />

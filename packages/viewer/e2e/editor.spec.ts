@@ -488,6 +488,53 @@ test('a section comment stays attached after rename and reopen', async ({ page }
   await expect(page.getByLabel('Comments')).toContainText('No comments');
 });
 
+test('deleting a section previews the sections and links it removes', async ({ page }) => {
+  await document(
+    page,
+    '# Title\n\n## Kept\n\nSee [Second](#second).\n\n## Second\n\n### Child\n\nBody\n',
+  );
+  await page.getByRole('navigation').getByRole('button', { name: 'Second', exact: true }).click();
+  const impact = page.getByLabel('Section impact');
+  await expect(impact).toContainText('Removes "Second" and "Child".');
+  await expect(impact).toContainText('Breaks the link "Second" in "Kept".');
+  await page.getByRole('button', { name: 'Delete section Second' }).click();
+  await expect.poll(() => source(page)).not.toContain('## Second');
+  await expect.poll(() => source(page)).not.toContain('### Child');
+  await expect.poll(() => source(page)).toContain('## Kept');
+  await expect.poll(() => source(page)).toContain('[Second](#second)');
+});
+
+test('moving a section previews the level change and nested sections', async ({ page }) => {
+  await document(page, '# Title\n\n## Alpha\n\nText.\n\n## Beta\n\n### Nested\n\nBody.\n');
+  await page.getByRole('navigation').getByRole('button', { name: 'Beta', exact: true }).click();
+  await page.getByLabel('Move destination').selectOption({ label: 'Alpha' });
+  const impact = page.getByLabel('Section impact');
+  await expect(impact).toContainText('Moves "Beta" under "Alpha".');
+  await expect(impact).toContainText('Heading level changes from 2 to 3.');
+  await expect(impact).toContainText('"Nested" moves with it.');
+  await page.getByRole('button', { name: 'Move section Beta' }).click();
+  await expect.poll(() => source(page)).toContain('### Beta');
+  await expect.poll(() => source(page)).toContain('#### Nested');
+});
+
+test('a saved reference warns when its target content changes', async ({ page }) => {
+  const dir = await mkdtemp('/private/tmp/markx-e2e-');
+  const path = `${dir}/notes.md`;
+  await document(page, '# Title\n\n## Kept\n\nSee [Second](#second).\n\n## Second\n\nOriginal target.\n');
+  await page.getByLabel('Save path').fill(path);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Saved');
+  await expect(page.getByLabel('Document quality')).toContainText('No issues');
+  await page.locator('.markx-editor p', { hasText: 'Original target.' }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' more');
+  const quality = page.getByLabel('Document quality');
+  await expect(quality).toContainText('1 changed reference');
+  await expect(quality).toContainText(
+    'Link "Second" in "Kept" points at "Second", whose content changed.',
+  );
+});
+
 test('Mermaid renders while retaining its source', async ({ page }) => {
   await document(page, '```mermaid\ngraph TD\nA --> B\n```\n');
   await expect(page.locator('.markx-editor svg')).toBeVisible();
