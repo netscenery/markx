@@ -96,7 +96,7 @@ export function MarkdownRenderer({ showHeadingNumbers = false }: { showHeadingNu
     : '';
 
   return (
-    <div ref={containerRef} className={`prose prose-zinc dark:prose-invert max-w-none px-8 py-6 ${showHeadingNumbers ? 'markx-numbered-headings' : ''}`}>
+    <div ref={containerRef} className={`markx-preview prose prose-zinc dark:prose-invert max-w-none px-8 py-6 ${showHeadingNumbers ? 'markx-numbered-headings' : ''}`}>
       {roots.length === 0 && renderMarkdown(markdown)}
       {preHeadingContent && renderMarkdown(preHeadingContent)}
       {roots.map(s => renderSection(s, sectionMap, markdown, activeSectionId, setActiveSectionId, showHeadingNumbers))}

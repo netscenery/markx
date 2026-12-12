@@ -13,6 +13,7 @@ import { DocumentWorkspace } from './components/DocumentWorkspace';
 import { RecentFiles } from './components/RecentFiles';
 import { CommandPalette } from './components/CommandPalette';
 import { SettingsPage } from './components/SettingsPage';
+import { applyAppearance, systemPrefersDark } from './editor/settings';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
@@ -32,6 +33,18 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
     }
     return this.props.children;
   }
+}
+
+function WorkspaceAppearance() {
+  const { workspaceSettings } = useMirror();
+  useEffect(() => {
+    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const apply = () => applyAppearance(workspaceSettings, media?.matches ?? systemPrefersDark());
+    apply();
+    media?.addEventListener('change', apply);
+    return () => media?.removeEventListener('change', apply);
+  }, [workspaceSettings]);
+  return null;
 }
 
 function EditorLayout() {
@@ -88,7 +101,7 @@ function EditorLayout() {
 
 function EditorShell({ children, error, loading, mirror }: { children: ReactNode; error: string | null; loading: boolean; mirror: ReturnType<typeof useMirror>['mirror'] }) {
   return (
-    <div className="min-h-screen bg-white dark:bg-zinc-950 flex flex-col sm:flex-row">
+    <div className="min-h-screen bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 flex flex-col sm:flex-row">
       <aside className="w-full sm:w-72 shrink-0 border-r border-zinc-200 dark:border-zinc-800 overflow-y-auto sm:sticky top-0 max-h-64 sm:max-h-none sm:h-screen">
         <CommandPalette />
         {mirror ? (
@@ -166,6 +179,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <MirrorProvider>
+        <WorkspaceAppearance />
         <EditorLayout />
       </MirrorProvider>
     </ErrorBoundary>

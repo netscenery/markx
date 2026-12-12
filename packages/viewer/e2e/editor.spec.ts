@@ -574,6 +574,33 @@ test('workspace settings number new documents and reopen files for editing', asy
   await expect(page.getByRole('switch', { name: 'Edit' })).toBeChecked();
 });
 
+test('appearance settings change the theme and document type', async ({ page }) => {
+  await document(page, '# Title\n\nBody\n');
+  await page.keyboard.press('Control+k');
+  const command = page.getByRole('textbox', { name: 'Command', exact: true });
+  await command.fill('theme');
+  await page.keyboard.press('Enter');
+  await page.getByLabel('Theme').selectOption('dark');
+  await page.getByLabel('Document font').selectOption('serif');
+  await page.getByLabel('Document text size').selectOption('large');
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.getByRole('button', { name: 'Back to document' }).click();
+  await expect(page.locator('.markx-editor')).toHaveCSS('font-size', '20px');
+  await expect(page.locator('.markx-editor')).toHaveCSS('font-family', /Georgia/);
+  await page.getByLabel('Source Markdown', { exact: true }).click();
+  const sourceBox = page.getByLabel('Markdown source', { exact: true });
+  await expect(sourceBox).toHaveCSS('font-size', '14px');
+  await expect(sourceBox).toHaveCSS('font-family', /mono/);
+  await expect(sourceBox).toHaveValue(/# Title/);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-document-font', 'serif');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByLabel('Theme')).toHaveValue('dark');
+  await page.getByLabel('Theme').selectOption('light');
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
+});
+
 test('Mermaid renders while retaining its source', async ({ page }) => {
   await document(page, '```mermaid\ngraph TD\nA --> B\n```\n');
   await expect(page.locator('.markx-editor svg')).toBeVisible();

@@ -428,7 +428,7 @@ export function DocumentWorkspace() {
           onChange={(e) => setDraft(e.target.value)}
           spellCheck={false}
           wrap="soft"
-          className="m-4 p-4 min-h-[80vh] font-mono text-sm border border-zinc-300 rounded resize-y"
+          className="markx-source m-4 p-4 min-h-[80vh] font-mono text-sm border border-zinc-300 rounded resize-y"
         />
       )}
     </div>

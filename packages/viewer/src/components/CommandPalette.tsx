@@ -224,7 +224,7 @@ function buildCommands({
   const open = sections.length > 0;
   const commands: RunnableCommand[] = [
     { id: 'new', title: 'New document', group: 'File', run: onNew },
-    { id: 'settings', title: 'Settings', group: 'Editor', keywords: 'preferences numbering', run: showSettings },
+    { id: 'settings', title: 'Settings', group: 'Editor', keywords: 'preferences numbering theme font', run: showSettings },
   ];
   if (canOpen) {
     commands.push({ id: 'open', title: 'Open document', group: 'File', run: onOpen });
