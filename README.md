@@ -148,11 +148,15 @@ AI integrations can implement the `core.SemanticLinker` interface. The request s
 - Stable IDs live in the mirror model.
 - AI should handle ambiguity; tools should handle structure.
 
-## DeepSeek Harness Plugin
+## Agent Plugins
 
 MarkX ships an out-of-tree plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) under [`integrations/dsh/`](integrations/dsh/). It registers `markx_outline`, `markx_read`, `markx_links`, `markx_diagnostics`, and `markx_edit` — so an LLM navigates and edits Markdown by section/block id instead of reading and rewriting whole files, which is the token saving.
 
 The plugin is a plain-JavaScript bundle that shells out to `markx agent` (a compact JSON helper added to the CLI). Reads happen in that subprocess; a write does not — `markx_edit` asks the CLI for the complete edited document (`--emit-source`) and publishes it through the harness filesystem seam, so the model's write stays subject to the same sandbox, approval, and staleness rules as the built-in `write` tool. See [`integrations/dsh/README.md`](integrations/dsh/README.md) for install and usage.
+
+## Codex, Cursor, Grok Build, and Antigravity Plugins
+
+The same five tools ship as plugins for [Codex](integrations/codex/), [Cursor](integrations/cursor/), [Grok Build](integrations/grok/), and [Antigravity](integrations/antigravity/) under `integrations/`. All four share one dependency-free MCP stdio server (`integrations/mcp-server/`) that spawns `markx agent`, so the tool surface stays identical across hosts. Each plugin bundles the server, a skill or rule that tells the host when to use the tools, and a marketplace index where the host supports one. See [`integrations/README.md`](integrations/README.md) for the install matrix and per-host instructions.
 
 ## Swallow Integration
 

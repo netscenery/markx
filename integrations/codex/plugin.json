@@ -1,0 +1,9 @@
+{
+  "name": "markx",
+  "version": "0.1.0",
+  "description": "Structured Markdown editing for Codex: outline, section read, links, diagnostics, and structure-aware edits via the MarkX engine — read and change .md/.mx documents by section id instead of whole files.",
+  "license": "Apache-2.0",
+  "requires_local_executor": true,
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json"
+}

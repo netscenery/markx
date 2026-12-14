@@ -1,0 +1,22 @@
+{
+  "name": "markx-mcp",
+  "version": "0.1.0",
+  "description": "Dependency-free MCP stdio server exposing the MarkX structured Markdown tools (markx_outline, markx_read, markx_links, markx_diagnostics, markx_edit), backed by the MarkX Go CLI (`markx agent`). Shared by the codex, cursor, grok, and antigravity plugins under integrations/.",
+  "type": "module",
+  "main": "server.mjs",
+  "bin": {
+    "markx-mcp": "server.mjs"
+  },
+  "scripts": {
+    "test": "node --test server.test.mjs"
+  },
+  "files": [
+    "server.mjs",
+    "README.md",
+    "dist/*"
+  ],
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=18"
+  }
+}

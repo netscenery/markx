@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "markx": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${CURSOR_PLUGIN_ROOT}/server/server.mjs"]
+    }
+  }
+}

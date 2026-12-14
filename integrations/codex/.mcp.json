@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "markx": {
+      "command": "node",
+      "args": ["./server/server.mjs"],
+      "cwd": ".",
+      "env_vars": ["PATH", "MARKX_BINARY"]
+    }
+  }
+}

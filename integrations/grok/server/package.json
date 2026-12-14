@@ -1,0 +1,19 @@
+{
+  "name": "markx-mcp",
+  "version": "0.1.0",
+  "description": "MarkX structured-Markdown MCP server (shipped with the Grok plugin; source of truth: integrations/mcp-server).",
+  "type": "module",
+  "main": "server.mjs",
+  "bin": {
+    "markx-mcp": "server.mjs"
+  },
+  "files": [
+    "server.mjs",
+    "README.md",
+    "dist/*"
+  ],
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=18"
+  }
+}
