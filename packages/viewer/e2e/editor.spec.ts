@@ -601,6 +601,36 @@ test('appearance settings change the theme and document type', async ({ page }) 
   await expect(page.locator('html')).not.toHaveClass(/dark/);
 });
 
+test('html export keeps the source clean and pdf opens the same document', async ({ page }) => {
+  const dir = await mkdtemp('/private/tmp/markx-e2e-');
+  const path = `${dir}/notes.md`;
+  await document(page, '# Title\n\nBody <b>raw</b>\n\n## Second\n');
+  await page.getByLabel('Number headings').check();
+  await page.getByLabel('Save path').fill(path);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Saved');
+  await page.getByRole('button', { name: 'Export HTML' }).click();
+  await expect(page.getByRole('status')).toContainText('Exported');
+  const html = await readFile(`${dir}/notes.html`, 'utf8');
+  expect(html).toContain('<h1');
+  expect(html).toContain('1 Title');
+  expect(html).toContain('1.1 Second');
+  expect(html).toContain('&lt;b&gt;raw&lt;/b&gt;');
+  expect(html).not.toContain('heading_numbering');
+  const saved = await readFile(path, 'utf8');
+  expect(saved).toContain('# Title');
+  expect(saved).not.toContain('# 1 Title');
+  await page.getByRole('button', { name: 'Export PDF' }).click();
+  await expect(page.getByRole('status')).toContainText('Save as PDF');
+  const preview = page.getByTitle('PDF preview');
+  await expect(preview).toBeVisible();
+  await expect
+    .poll(() => preview.evaluate((frame: HTMLIFrameElement) => frame.contentDocument?.body.textContent ?? ''))
+    .toContain('1 Title');
+  await page.getByRole('button', { name: 'Close preview' }).click();
+  await expect(preview).toBeHidden();
+});
+
 test('Mermaid renders while retaining its source', async ({ page }) => {
   await document(page, '```mermaid\ngraph TD\nA --> B\n```\n');
   await expect(page.locator('.markx-editor svg')).toBeVisible();

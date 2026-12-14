@@ -234,6 +234,8 @@ function buildCommands({
       { id: 'save', title: 'Save', group: 'File', keywords: 'save', run: () => onWorkspace('save') },
       { id: 'save-as', title: 'Save As', group: 'File', keywords: 'save as', run: () => onWorkspace('save-as') },
       { id: 'export', title: 'Export numbered Markdown', group: 'File', keywords: 'export numbered', run: () => onWorkspace('export-numbered') },
+      { id: 'export-html', title: 'Export HTML', group: 'File', keywords: 'export html', run: () => onWorkspace('export-html') },
+      { id: 'export-pdf', title: 'Export PDF', group: 'File', keywords: 'export pdf print', run: () => onWorkspace('export-pdf') },
       { id: 'find', title: 'Find', group: 'Edit', keywords: 'search', run: () => onWorkspace('find') },
       { id: 'replace', title: 'Replace', group: 'Edit', keywords: 'search', run: () => onWorkspace('replace') },
       { id: 'edit', title: 'Toggle edit mode', group: 'Edit', run: () => onWorkspace('toggle-edit') },

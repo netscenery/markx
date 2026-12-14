@@ -32,6 +32,7 @@ declare global {
           OpenFileDialog: () => Promise<string>;
           SaveFileDialog: (defaultFilename: string) => Promise<string>;
           SaveMarkdown: (path: string, content: string) => Promise<SaveResult>;
+          SaveExport: (path: string, content: string, defaultFilename: string) => Promise<SaveResult>;
           SetRecentFiles: (paths: string[]) => Promise<void>;
         };
       };
@@ -124,16 +125,36 @@ export async function saveMarkdown(path: string | null, content: string): Promis
   if (isWails()) {
     return window.go!.main.App.SaveMarkdown(path ?? '', content);
   }
-  if (!path) {
-    const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'Untitled.md';
-    a.click();
-    URL.revokeObjectURL(url);
-    return { path: 'Untitled.md' };
+  if (!path) return downloadText(content, 'Untitled.md', 'text/markdown;charset=utf-8');
+  return postSave(path, content);
+}
+
+export async function saveTextFile(
+  path: string | null,
+  content: string,
+  filename: string,
+): Promise<SaveResult> {
+  if (isWails()) {
+    const result = await window.go!.main.App.SaveExport(path ?? '', content, filename);
+    if (!result?.path) throw new Error('Export cancelled.');
+    return result;
   }
+  if (!path) return downloadText(content, filename, 'text/html;charset=utf-8');
+  return postSave(path, content);
+}
+
+function downloadText(content: string, filename: string, type: string): SaveResult {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+  return { path: filename };
+}
+
+async function postSave(path: string, content: string): Promise<SaveResult> {
   const res = await fetch(`${BASE}/api/save`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

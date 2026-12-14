@@ -183,6 +183,31 @@ func (a *App) SaveMarkdown(path, content string) (*SaveResult, error) {
 			return nil, err
 		}
 	}
+	return writeExport(path, content)
+}
+
+func (a *App) SaveExport(path, content, defaultFilename string) (*SaveResult, error) {
+	if path == "" {
+		if defaultFilename == "" {
+			defaultFilename = "Untitled.html"
+		}
+		var err error
+		path, err = runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+			Title:           "Export HTML",
+			DefaultFilename: defaultFilename,
+			Filters: []runtime.FileFilter{
+				{DisplayName: "HTML Files", Pattern: "*.html"},
+				{DisplayName: "All Files", Pattern: "*"},
+			},
+		})
+		if err != nil || path == "" {
+			return nil, err
+		}
+	}
+	return writeExport(path, content)
+}
+
+func writeExport(path, content string) (*SaveResult, error) {
 	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
 		return nil, err
 	}

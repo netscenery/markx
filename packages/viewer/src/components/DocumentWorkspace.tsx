@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Eye, Code, Save } from 'lucide-react';
+import { saveTextFile } from '../api';
 import { useMirror } from '../context';
 import { documentBody } from '../editor/document';
+import { renderDocumentHtml } from '../editor/html';
+import { presentPrintableDocument } from '../editor/print';
+import {
+  DOCUMENT_FONTS,
+  DOCUMENT_TEXT,
+  resolvedTheme,
+  systemPrefersDark,
+} from '../editor/settings';
 import {
   findMatches,
   replaceAllMatches,
@@ -25,6 +34,7 @@ export function DocumentWorkspace() {
     exportNumberedDocument,
     mirror,
     showHeadingNumbers,
+    workspaceSettings,
     recoveryOffer,
     setShowHeadingNumbers,
     setActiveSectionId,
@@ -46,6 +56,48 @@ export function DocumentWorkspace() {
   const findRef = useRef<HTMLInputElement>(null);
   const replaceRef = useRef<HTMLInputElement>(null);
   const sourceSeen = useRef<number | null>(null);
+
+  function documentHtml() {
+    const type = DOCUMENT_TEXT[workspaceSettings.documentTextSize];
+    return renderDocumentHtml(markdown, {
+      title: mirror?.document.title || 'Untitled',
+      numbered: showHeadingNumbers,
+      fontFamily: DOCUMENT_FONTS[workspaceSettings.documentFont],
+      fontSize: type.size,
+      lineHeight: type.leading,
+      dark: resolvedTheme(workspaceSettings.theme, systemPrefersDark()) === 'dark',
+    });
+  }
+
+  async function exportHtml() {
+    if (saving) return;
+    const base = filePath || (serverMode === 'server' ? savePath.trim() : '');
+    if (serverMode !== 'desktop' && !base) {
+      setMessage('Enter a path under the server root before exporting.');
+      return;
+    }
+    const filename = exportFilename(base || filePath || 'Untitled.md', '.html');
+    const path = serverMode === 'desktop' ? null : base.replace(/\.(markdown|md)$/i, '') + '.html';
+    setSaving(true);
+    setMessage(null);
+    try {
+      const saved = await saveTextFile(path, documentHtml(), filename);
+      setMessage(`Exported ${saved.path}`);
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Export failed.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function exportPdf() {
+    try {
+      presentPrintableDocument(documentHtml());
+      setMessage('Opened the print dialog. Choose Save as PDF.');
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Export failed.');
+    }
+  }
 
   async function exportNumbered() {
     if (saving) return;
@@ -171,6 +223,8 @@ export function DocumentWorkspace() {
       else if (command === 'rendered') setSurface('rendered');
       else if (command === 'source') setSurface('source');
       else if (command === 'export-numbered') void exportNumbered();
+      else if (command === 'export-html') void exportHtml();
+      else if (command === 'export-pdf') exportPdf();
     };
     window.addEventListener('markx:command', onPalette);
     const keydown = (event: KeyboardEvent) => {
@@ -260,6 +314,12 @@ export function DocumentWorkspace() {
               disabled={saving}
             >
               Export numbered Markdown
+            </button>
+            <button type="button" onClick={() => void exportHtml()} disabled={saving}>
+              Export HTML
+            </button>
+            <button type="button" onClick={exportPdf} disabled={saving}>
+              Export PDF
             </button>
           </div>
           <div className="flex items-center gap-3">
@@ -433,4 +493,9 @@ export function DocumentWorkspace() {
       )}
     </div>
   );
+}
+
+function exportFilename(base: string, extension: string) {
+  const name = base.split(/[/\\]/).pop() || 'Untitled.md';
+  return name.replace(/\.(markdown|md)$/i, '') + extension;
 }
