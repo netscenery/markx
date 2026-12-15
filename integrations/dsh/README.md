@@ -127,9 +127,41 @@ dsh --profile <name>
 The plugin ships as plain ESM JavaScript (no build step), so it installs from a
 git checkout or tarball without a `prepare` script or build allowlist.
 
-### 3. Publish to the DSH plugin index
+### 3. Install from the DSH Discover tab
 
-DSH has no central plugin marketplace; its Discover tab (the experimental
+DSH ships no central plugin index: nothing is searchable until a user adds an
+index source, and that list is stored per profile. To install MarkX that way,
+on each DSH profile:
+
+1. Open **Plugins → Experimental plugins** and enable **Custom plugin index**
+   (`@deepseek-ai/dsh-experimental-plugin-market-bundle`). This adds the
+   **Discover** tab next to **Installed**.
+2. In **Discover**, choose **Add index source** and paste:
+
+   ```
+   https://fastly.jsdelivr.net/gh/netscenery/markx@main/integrations/dsh/market/index.json
+   ```
+
+   If that edge is unreachable, use
+   `https://gcore.jsdelivr.net/gh/netscenery/markx@main/integrations/dsh/market/index.json`.
+   Do not use `raw.githubusercontent.com` or the default `cdn.jsdelivr.net`
+   edge: some networks reset connections to them (`fetch failed: read
+   ECONNRESET`).
+3. Find the **MarkX** card, open it, and choose **Install**. The confirmation
+   names the source: the Git repository `netscenery/markx`, pinned to the
+   commit in `market/index.json`, directory `integrations/dsh`. It installs
+   only on a DSH version inside `engines.dsh` (`>=0.2.2-rc.5 <0.4.0`).
+
+Adding an index source needs no account or login, but every machine and every
+profile must add the URL itself — one user's source list does not reach
+anyone else. Installation clones the Git repository over
+`https://github.com/netscenery/markx`; if that host is unreachable, export
+`HTTPS_PROXY`/`HTTP_PROXY` (DSH gathers them at start-up and passes them to
+git, pnpm and other subprocesses).
+
+### 4. Publish to the DSH plugin index
+
+The Discover tab (the experimental
 `@deepseek-ai/dsh-experimental-plugin-market-bundle`) reads *custom plugin
 indexes*. `market/index.json` is a format-1 index for this bundle, and
 `market/icon.svg` is its icon. It is served through jsDelivr from this
@@ -143,13 +175,9 @@ https://fastly.jsdelivr.net/gh/netscenery/markx@main/integrations/dsh/market/ind
 
 `raw.githubusercontent.com` serves the same file
 (`https://raw.githubusercontent.com/netscenery/markx/main/integrations/dsh/market/index.json`),
-but some networks reset connections to that host (`fetch failed: read
-ECONNRESET`), and the default `cdn.jsdelivr.net` edge can do the same — use one
-of the jsDelivr edges above when that happens. `icon.svg` resolves relative to
-whichever index URL is used.
-
-Enable **Plugins → Experimental plugins → Custom plugin index**, open
-**Discover**, choose **Add index source**, and paste one of the jsDelivr URLs.
+but some networks reset connections to that host, and the default
+`cdn.jsdelivr.net` edge can do the same — use one of the jsDelivr edges above
+when that happens. `icon.svg` resolves relative to whichever index URL is used.
 
 How the index describes the version (edit these when cutting a release):
 

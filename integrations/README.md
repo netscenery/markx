@@ -10,7 +10,7 @@ structure-aware round trip is the token saving.
 
 | Host | Directory | Manifest | Install |
 | --- | --- | --- | --- |
-| DeepSeek Harness (dsh) | `dsh/` | `package.json` + `cordis.patch.yml` | see `dsh/README.md` |
+| DeepSeek Harness (dsh) | `dsh/` | `package.json` + `cordis.patch.yml` | local add, or add the Discover index source — see `dsh/README.md` |
 | Codex | `codex/` | `plugin.json` + `.mcp.json` | `codex plugin marketplace add <repo>/integrations && codex plugin add markx@markx` |
 | Cursor | `cursor/` | `.cursor-plugin/plugin.json` + `mcp.json` | copy to `~/.cursor/plugins/local/markx` |
 | Grok Build | `grok/` | `plugin.json` + `.mcp.json` | `grok plugin marketplace add <repo>/integrations && grok plugin install markx --trust` |
@@ -19,6 +19,11 @@ structure-aware round trip is the token saving.
 The dsh plugin registers the tools natively through the Cordis `ctx.tools`
 seam. The other four hosts share one implementation: a dependency-free MCP
 stdio server (`mcp-server/`) that each plugin bundles and starts.
+
+DSH has no central plugin index. The dsh bundle is listed through the index at
+`dsh/market/index.json`: each DSH profile enables **Plugins → Experimental
+plugins → Custom plugin index** and adds the index URL under **Discover → Add
+index source**. The URL and the step-by-step are in `dsh/README.md`.
 
 ## Shared MCP server
 
