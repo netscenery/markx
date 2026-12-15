@@ -93,13 +93,18 @@ This writes six static binaries into `integrations/dsh/dist/` (darwin, linux,
 and windows, each on amd64 and arm64; windows uses `.exe`). The target machine
 needs none of `go`, `glibc`, or a Go runtime. The file names are exactly what the
 plugin looks for, so copying the matching binary into the installed package's
-`dist/` is enough — no `binaryPath` needed. `dist/` is git-ignored, so it never
-pollutes the repository.
+`dist/` is enough — no `binaryPath` needed. `dist/` is git-ignored in general,
+but `.gitignore` re-includes `integrations/dsh/dist/`: the six files are
+committed alongside the JavaScript so a plain git install ships them too.
+
+`package.json` lists `dist/*` in `files`, so an npm tarball carries the same six
+platform binaries (`npm pack --dry-run` lists them; about 18 MB compressed,
+45 MB unpacked). Either way — npm, git or a tarball — the plugin finds
+`dist/markx-<os>-<arch>[.exe]` beside itself and needs neither Go nor a `markx` on
+`PATH`.
 
 For release automation, the same matrix is a one-line GitHub Actions step
-(`CGO_ENABLED=0 GOOS=… GOARCH=… go build -trimpath -ldflags="-s -w"`), and the
-binaries can ride as release attachments or a platform tarball — the npm bundle
-itself stays JS-only.
+(`CGO_ENABLED=0 GOOS=… GOARCH=… go build -trimpath -ldflags="-s -w"`).
 
 ### 2. Install the plugin into a profile
 
@@ -121,6 +126,40 @@ dsh --profile <name>
 
 The plugin ships as plain ESM JavaScript (no build step), so it installs from a
 git checkout or tarball without a `prepare` script or build allowlist.
+
+### 3. Publish to the DSH plugin index
+
+DSH has no central plugin marketplace; its Discover tab (the experimental
+`@deepseek-ai/dsh-experimental-plugin-market-bundle`) reads *custom plugin
+indexes*. `market/index.json` is a format-1 index for this bundle, and
+`market/icon.svg` is its icon. It is served from this repository:
+
+```
+https://raw.githubusercontent.com/netscenery/markx/main/integrations/dsh/market/index.json
+```
+
+(the same file through jsDelivr:
+`https://cdn.jsdelivr.net/gh/netscenery/markx@main/integrations/dsh/market/index.json`).
+
+Enable **Plugins → Experimental plugins → Custom plugin index**, open
+**Discover**, choose **Add index source**, and paste one of those URLs.
+
+How the index describes the version (edit these when cutting a release):
+
+- `versions[0].source` is a git source:
+  `{"type":"git","url":"https://github.com/netscenery/markx","commit":"<40-hex>","path":"integrations/dsh"}`.
+  `commit` is the commit that contains the bundle (`package.json`, `index.js`,
+  `dist/`); bump it after a release. To publish on npm instead, replace the
+  source with `{"type":"npm"}` after `npm publish`.
+- `versions[0].engines.dsh` repeats the package's `engines.dsh`; DSH checks it
+  again at install time.
+- `publishTimestamp` is UTC Unix time in seconds.
+
+`icon.svg` is resolved relative to the index URL. DSH also accepts a Git index
+source
+(`git+https://github.com/netscenery/markx.git?path=integrations/dsh/market/index.json&ref=main`),
+but a Git-sourced index needs an inline `data:` icon or an absolute HTTPS icon
+URL instead of the relative file.
 
 ## Configuration
 
@@ -169,6 +208,9 @@ Section ids come from two sources:
 
 - A dsh profile built on `@deepseek-ai/dsh-base` (provides `ctx.tools`,
   `ctx.subprocess`, `ctx.systemPrompt`, and — for writes — `ctx.fs`).
+- DSH `>=0.2.2-rc.5 <0.4.0`, declared in `package.json` `engines.dsh` (verified
+  on 0.2.2-rc.5 and 0.3.0-rc.2); DSH refuses to install the bundle on a runtime
+  outside that range.
 - A `markx` binary built from this repository at a revision that supports
   `markx agent --emit-source`.
 - Node >= 22.19 or >= 24, matching dsh.

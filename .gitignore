@@ -25,5 +25,9 @@ desktop/packages/
 # Prebuilt binaries dropped next to the dsh plugin (dist/ is ignored above)
 integrations/markx-*
 
+# The dsh bundle commits its six prebuilt markx binaries (dist/ is otherwise
+# ignored) so a git install — the plugin index source — ships a working engine.
+!integrations/dsh/dist/
+
 # Local scratch scripts
 .tools/

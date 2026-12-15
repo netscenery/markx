@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "title": { "en": "MarkX", "zh": "MarkX" },
+  "description": {
+    "en": "Structured Markdown tools for DeepSeek Harness",
+    "zh": "面向 DeepSeek Harness 的结构化 Markdown 工具"
+  },
+  "plugins": [
+    {
+      "name": "dsh-markx",
+      "title": { "en": "MarkX", "zh": "MarkX" },
+      "description": {
+        "en": "Outline, section read, links, diagnostics, and structure-aware edits for .md and .mx documents, powered by the MarkX engine.",
+        "zh": "为 .md / .mx 文档提供大纲、按节读取、链接、诊断，以及按节 / 块 id 的结构化编辑，由 MarkX 引擎驱动。"
+      },
+      "icon": "icon.svg",
+      "author": "netscenery",
+      "homepage": "https://github.com/netscenery/markx",
+      "repository": {
+        "url": "https://github.com/netscenery/markx",
+        "directory": "integrations/dsh"
+      },
+      "versions": [
+        {
+          "version": "0.2.0",
+          "publishTimestamp": 1797311541,
+          "source": { "type": "npm" },
+          "engines": { "dsh": ">=0.2.2-rc.5 <0.4.0" }
+        }
+      ]
+    }
+  ]
+}
