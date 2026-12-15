@@ -132,17 +132,24 @@ git checkout or tarball without a `prepare` script or build allowlist.
 DSH has no central plugin marketplace; its Discover tab (the experimental
 `@deepseek-ai/dsh-experimental-plugin-market-bundle`) reads *custom plugin
 indexes*. `market/index.json` is a format-1 index for this bundle, and
-`market/icon.svg` is its icon. It is served from this repository:
+`market/icon.svg` is its icon. It is served through jsDelivr from this
+repository:
 
 ```
-https://raw.githubusercontent.com/netscenery/markx/main/integrations/dsh/market/index.json
+https://fastly.jsdelivr.net/gh/netscenery/markx@main/integrations/dsh/market/index.json
 ```
 
-(the same file through jsDelivr:
-`https://cdn.jsdelivr.net/gh/netscenery/markx@main/integrations/dsh/market/index.json`).
+(alternate edge: `https://gcore.jsdelivr.net/gh/netscenery/markx@main/integrations/dsh/market/index.json`).
+
+`raw.githubusercontent.com` serves the same file
+(`https://raw.githubusercontent.com/netscenery/markx/main/integrations/dsh/market/index.json`),
+but some networks reset connections to that host (`fetch failed: read
+ECONNRESET`), and the default `cdn.jsdelivr.net` edge can do the same — use one
+of the jsDelivr edges above when that happens. `icon.svg` resolves relative to
+whichever index URL is used.
 
 Enable **Plugins → Experimental plugins → Custom plugin index**, open
-**Discover**, choose **Add index source**, and paste one of those URLs.
+**Discover**, choose **Add index source**, and paste one of the jsDelivr URLs.
 
 How the index describes the version (edit these when cutting a release):
 
