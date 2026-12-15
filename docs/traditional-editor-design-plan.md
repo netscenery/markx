@@ -46,24 +46,27 @@ MarkX should not become a multi-document knowledge workspace. Swallow owns graph
 
 ## Current Gaps
 
-Implementation status (2026-09-24): the first Tiptap migration is implemented. The rendered surface now uses Tiptap transactions, a remark-based Markdown adapter, undo/redo, heading/list keyboard rules, Markdown/HTML paste, and preserved raw nodes for unsupported syntax. Source switching retains the editor instance. Versioned background parsing refreshes Mirror and the outline without saving; save snapshots do not overwrite later input. Heading numbering uses Mirror numbers in editor decorations and the outline. Rendered headings carry session-stable IDs, and renamed section links are repaired through Markdown syntax-tree ranges.
+Implementation status (2026-12-15): phases 1 through 6 are implemented on `main`. The rendered editor is Tiptap. Markdown stays the saved source. The Go parser and Mirror remain the structural authority. Browser tests run against the Go server and do not launch the Wails window.
 
-Validation includes Markdown round trips, editor commands, asynchronous parse/save races, and browser workflows against the real Go server. Chromium composition, the desktop Edit menu undo/redo callbacks, and Save As are covered automatically. Those tests invoke the menu callbacks and the browser composition API; they do not launch the Wails window. The full six-phase roadmap is not complete: format settings persistence, numbered export, richer reference management, recovery, and review tools remain follow-up work.
+Still open: toolbar state for the current selection, a clearer distinction among edit, source, preview, and dirty states, fuller menus and shortcuts, and a more stable narrow layout. PDF export opens the system print dialog instead of writing a `.pdf` file. Drag-and-drop section moves, outline collapse, duplicate-section, and range-level comments are not implemented. AI review has not started.
 
 ### Editing Kernel
 
 The former rendered editor used a custom `contentEditable` surface. The Tiptap migration replaces its manual DOM mutation and serialization paths.
 
-Missing or fragile areas:
+Done:
 
 - Reliable selection preservation after formatting commands.
 - Undo and redo history.
 - Paste normalization from Markdown, HTML, and plain text.
 - Keyboard behavior for headings, lists, quotes, code, and empty lines.
-- IME and composition handling.
-- Robust source/rendered mode synchronization.
-- Shortcut support.
-- Find and replace.
+- IME and composition handling, covered by browser composition tests.
+- Source and rendered mode switching without losing the editor instance.
+- Find and replace for rendered text and source.
+
+Still open:
+
+- Shortcut coverage beyond save, find, replace, and the command palette. Cut, copy, and paste stay on the native keyboard.
 
 Decision:
 
@@ -73,88 +76,99 @@ The official Tiptap Markdown extension may be used behind a MarkX adapter, but i
 
 ### Document Structure
 
-The parser already provides a structured Mirror model, but the editor needs stronger live use of that model.
+The parser provides the Mirror model, and the editor refreshes it while typing.
 
-Missing areas:
+Done:
 
-- Full live outline refresh while typing.
-- Stable active section tracking.
-- Drag or command-based section move.
-- Rename, delete, and duplicate section actions.
-- Collapse and expand sections in outline.
+- Live outline refresh.
+- Active section tracking.
+- Command-based section move, with an impact preview. Delete is included. Rename happens by editing the heading.
 - Diagnostics for heading level jumps, duplicate headings, empty headings, and unstable anchors.
+
+Still open:
+
+- Drag-and-drop section moves.
+- Duplicate section.
+- Collapse and expand in the outline.
 
 ### Internal Links and References
 
-Internal section links have started, but need to become a complete workflow.
+Internal section links are a complete in-document workflow.
 
-Missing areas:
+Done:
 
-- Link dialog with searchable current-document sections.
-- Insert link using selected text as label.
-- Optional display style: `Title`, `1.2.3 Title`, or `see 1.2.3 Title`.
-- Stable section ID binding behind Markdown anchors.
-- Automatic anchor repair when headings are renamed.
-- Broken link diagnostics.
-- Incoming and outgoing link panels that update live.
-- Content-change detection for linked target sections.
+- A link picker that searches the current document's sections.
+- Labels from the section title or its number.
+- Stable section ids behind Markdown anchors, with repair when a heading is renamed.
+- Broken-link diagnostics.
+- A live links panel.
+- A warning when a saved reference's target content changes.
+
+Still open:
+
+- A prose label such as `see 1.2.3 Title`.
 
 ### Heading Numbering
 
-Display numbering exists as a rendered-layer feature, but it needs a complete persistence and export model.
+Heading numbers are a display setting. Ordinary save keeps the Markdown source unnumbered.
 
-Missing areas:
+Done:
 
-- Document-level setting for heading numbering.
-- Materialized Markdown save/export setting.
-- Strip-and-recompute algorithm for generated-looking number prefixes.
-- Anchor repair after materialized heading numbers change.
-- Number-aware references.
-- Preview of numbering changes before writing them into Markdown.
+- The document setting lives in YAML frontmatter and survives reopen.
+- New documents can start numbered from a workspace preference.
+- Numbered Markdown is a separate export. Re-export strips old generated prefixes and repairs anchors.
+- The editor, outline, and link labels can show the numbers without writing them into the source.
 
 ### File and Format Workflows
 
-The editor needs a more complete local-document experience.
+Local documents can be created, opened, saved, and exported without the command line.
 
-Missing areas:
+Done:
 
-- New, Open, Save, Save As, Export in the File menu.
-- Recent files.
-- Autosave or recovery snapshots.
-- Clear dirty-state behavior.
-- `.md` save policy.
-- Future `.mx` / `.markx` native format for metadata-rich documents.
-- Export to clean Markdown, numbered Markdown, HTML, and PDF.
+- New, Open, Save, and Save As.
+- Recent files and recovery of unsaved edits.
+- Save writes clean Markdown. Heading numbers are not written into the working file.
+- Export of numbered Markdown and a standalone HTML file.
+- PDF export opens a print preview of that HTML. The system dialog saves the PDF.
+
+Still open:
+
+- A `.pdf` file written directly beside the document.
+- A stronger visible dirty state. Save is already disabled when the document is clean.
+- `.mx` remains an engine format. The editor's everyday files are `.md`.
 
 ### Quality and Review Tools
 
-Before AI review, MarkX needs deterministic document quality tools.
+Deterministic review tools are in place and do not depend on AI.
 
-Missing areas:
+Done:
 
-- Diagnostics panel with actionable issues.
-- Duplicate heading detection.
-- Broken internal link detection.
-- Hard-coded section-number detection.
-- Heading level jump detection.
-- Empty section detection.
-- Large edit impact preview.
-- Non-AI comments or annotations anchored to sections and ranges.
+- Diagnostics with deterministic fixes.
+- Duplicate headings, broken internal links, hard-coded section numbers, heading-level jumps, and empty sections.
+- Impact preview before a section move or delete.
+- Section comments stored locally and rebound by section id. They are not written into the Markdown.
+- A document quality report, including references whose target content changed.
+
+Still open:
+
+- Comments anchored to an arbitrary text range rather than a section.
 
 ### Product Polish
 
-The current UI direction is improving, but the editor still needs polish to feel like a real daily tool.
+The daily editor surface now includes the command and settings workflow.
 
-Missing areas:
+Done:
 
 - Command palette.
-- Standard keyboard shortcuts.
-- Toolbar state reflecting current selection.
-- Better menu completeness.
-- Settings page.
-- Theme and typography settings.
-- More stable responsive layout.
-- Visual distinction between edit mode, source mode, preview mode, and dirty state.
+- Settings for document numbering, new-document numbering, and whether saved files open in edit mode.
+- Theme (system, light, or dark) and document font and size. Source view stays monospaced.
+
+Still open:
+
+- Toolbar buttons that follow the current selection.
+- A fuller set of menu commands and shortcuts.
+- A clearer visual split among edit mode, source mode, preview, and unsaved changes.
+- Narrow-window layout beyond the controls that already stay visible.
 
 ## Target Architecture
 
@@ -383,6 +397,8 @@ Export behavior:
 
 ## Development Plan
 
+Status (2026-12-15): phases 1 through 4 are complete. Phase 5 is complete except the polish still listed under Product Polish, and except a PDF file written directly to disk. Phase 6 is complete.
+
 ### Phase 1: Stabilize the Editing Foundation
 
 Goal: make basic writing predictable.
@@ -473,6 +489,8 @@ Acceptance criteria:
 
 Goal: make MarkX feel like a complete desktop editor.
 
+Status: delivered, with the exceptions in the acceptance notes below.
+
 Deliverables:
 
 - Complete File, Edit, and View menus.
@@ -486,14 +504,16 @@ Deliverables:
 
 Acceptance criteria:
 
-- Users can create, open, save, save as, and export without touching the command line.
-- Unsaved changes are clear and recoverable.
-- Common menu shortcuts work.
-- The editor remains usable at different window sizes.
+- Users can create, open, save, save as, and export without touching the command line. Met. PDF export uses the system print dialog.
+- Unsaved changes are recoverable. A stronger visual dirty state is still open.
+- Common menu shortcuts work for save, find, replace, and the command palette. Cut, copy, and paste stay native.
+- The editor remains usable at different window sizes. Further narrow-layout work is still open.
 
 ### Phase 6: Deterministic Review Tools
 
 Goal: create the non-AI foundation for later AI review.
+
+Status: complete. Comments attach to sections.
 
 Deliverables:
 
@@ -512,7 +532,7 @@ Acceptance criteria:
 
 ## Suggested Implementation Order
 
-The highest-value sequence is:
+The highest-value sequence was:
 
 1. Replace the custom editing kernel with Tiptap (initial migration implemented).
 2. Add undo, redo, paste handling, and keyboard semantics.
@@ -523,7 +543,9 @@ The highest-value sequence is:
 7. Add file workflow polish, recent files, and recovery.
 8. Add deterministic diagnostics and review foundations.
 
-This order is intentional. Link repair, numbering, and diagnostics all depend on trustworthy editing state. If editing remains unstable, every higher-level feature will feel unreliable no matter how clever the document model is.
+This order was intentional. Link repair, numbering, and diagnostics all depend on trustworthy editing state.
+
+Status (2026-12-15): this sequence has been carried through.
 
 ## Testing Strategy
 
@@ -606,10 +628,7 @@ Mitigation:
 
 ## Open Decisions
 
-1. What is the initial supported Markdown extension set beyond CommonMark?
-2. Should `.mx` be introduced before or after heading-numbering materialization?
-3. Should heading-number materialization be a save option, export option, or both?
-4. Should non-AI comments be included before AI review, or introduced together with AI review?
+1. What is the initial supported Markdown extension set beyond CommonMark and GFM?
 
 ## Resolved Decisions
 
@@ -618,11 +637,12 @@ Mitigation:
 3. The Go parser and Mirror remain authoritative for structure, stable identity, links, diagnostics, and numbering.
 4. Tiptap state is transient editing state and must not become a second persisted source of truth.
 5. MarkX-owned deterministic features must not depend on Tiptap Pro or Cloud services.
+6. Heading-number materialization is an export. Ordinary save keeps the source clean.
+7. Non-AI section comments shipped before AI review.
+8. Numbering did not wait on `.mx`. The engine reads and edits `.mx`; the editor's working files stay Markdown.
 
 ## Near-Term Recommendation
 
-The next engineering milestone should be:
+The editing kernel, live Mirror sync, links, numbering, file workflow, and deterministic review tools are in place.
 
-> Stable editing kernel + undo/redo + live Mirror synchronization.
-
-That is the foundation. Once it is solid, internal links, heading numbering, diagnostics, and future AI review will become much easier to build without fighting the editor surface.
+The remaining editor work is polish: selection-aware toolbar state, clearer mode and dirty-state presentation, fuller menus and shortcuts, and a more stable narrow layout. A directly written PDF file is still separate from the print dialog. AI review can reuse the diagnostics, comments, impact preview, and quality report, and has not started.
