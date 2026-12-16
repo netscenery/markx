@@ -2,6 +2,24 @@
   "name": "dsh-markx",
   "version": "0.2.0",
   "description": "Structured Markdown tools for DeepSeek Harness: markx_outline, markx_read, markx_links, markx_diagnostics, and markx_edit, backed by the MarkX engine, so the model reads and edits Markdown by section id instead of whole files.",
+  "license": "Apache-2.0",
+  "author": "netscenery",
+  "homepage": "https://github.com/netscenery/markx/tree/main/integrations/dsh#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/netscenery/markx.git",
+    "directory": "integrations/dsh"
+  },
+  "bugs": {
+    "url": "https://github.com/netscenery/markx/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "markdown",
+    "markx"
+  ],
   "type": "module",
   "main": "index.js",
   "files": [
@@ -18,6 +36,5 @@
   },
   "engines": {
     "dsh": ">=0.2.2-rc.5 <0.4.0"
-  },
-  "license": "Apache-2.0"
+  }
 }
