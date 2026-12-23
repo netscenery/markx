@@ -1,10 +1,70 @@
 # MarkX
 
-MarkX is a deterministic Markdown engine for structured documents.
+MarkX lets a coding agent read and edit Markdown by section and block id. `markx_outline`, `markx_read`, `markx_links`, `markx_diagnostics`, and `markx_edit` return one section or apply one structural edit, so the model does not read or rewrite the whole file.
 
-It parses Markdown into a persistent **Mirror JSON** model that can power viewers, editors, CLIs, MCP servers, and optional AI semantic analyzers.
+Under those tools is a deterministic engine: Markdown in, a Mirror JSON document model out. The same model powers the CLI and the desktop editor. AI is optional and is not part of the parser.
 
-The base layer is fully non-AI. AI is an optional enhancement for semantic links, reference drift checks, and review workflows.
+## Install
+
+### DeepSeek Harness
+
+The plugin is published as [`dsh-markx`](https://www.npmjs.com/package/dsh-markx) and already includes the `markx` binaries, so the target machine does not need Go:
+
+```sh
+dsh plugin --profile <name> add dsh-markx
+```
+
+It is listed in [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/data/plugins/netscenery__markx--integrations-dsh.yml) as `netscenery/markx#dsh` (category `docs`). Discover can also add this index directly:
+
+```text
+https://fastly.jsdelivr.net/gh/netscenery/markx@main/integrations/dsh/market/index.json
+```
+
+Backup edge: `https://gcore.jsdelivr.net/gh/netscenery/markx@main/integrations/dsh/market/index.json`. Step-by-step: [`integrations/dsh/README.md`](integrations/dsh/README.md).
+
+### Cursor
+
+```sh
+git clone https://github.com/netscenery/markx.git
+cd markx
+go build -o markx ./cmd/markx
+export MARKX_BINARY="$PWD/markx"
+mkdir -p ~/.cursor/plugins/local
+cp -R integrations/cursor ~/.cursor/plugins/local/markx
+```
+
+Enable MarkX in Cursor's plugins panel and trust it so the MCP server attaches. See [`integrations/cursor/README.md`](integrations/cursor/README.md).
+
+### Codex
+
+```sh
+codex plugin marketplace add /path/to/markx/integrations
+codex plugin add markx@markx
+```
+
+### Grok Build
+
+```sh
+grok plugin marketplace add /path/to/markx/integrations
+grok plugin install markx --trust
+```
+
+### Antigravity
+
+```sh
+agy plugin install integrations/antigravity
+```
+
+The other four hosts do not commit a `markx` binary. Build one with `go build -o markx ./cmd/markx`, put it on `PATH`, or set `MARKX_BINARY`. `integrations/mcp-server/scripts/build.sh` writes platform binaries into each plugin's `server/dist/`.
+
+### CLI
+
+```sh
+go build -o markx ./cmd/markx
+./markx parse docs/design.md
+./markx inspect docs/design.md
+./markx validate docs/design.md
+```
 
 ## Why MarkX?
 
@@ -57,21 +117,16 @@ Example shape:
 }
 ```
 
-## Planned Packages
+## Repository layout
 
 ```text
-core/           Go parser, mirror model, reconciliation
-cmd/markx/      CLI tools
-schemas/        JSON schema for Mirror JSON
-packages/viewer React viewer
-packages/editor React editor
+core/                 Go parser, mirror model, editing API
+cmd/markx/            CLI
+desktop/              Desktop editor (Wails)
+packages/viewer/      React editor used by the desktop app
+integrations/         Host plugins (DeepSeek Harness, Codex, Cursor, Grok Build, Antigravity)
+docs/                 Product requirements and design notes
 ```
-
-The first implementation target is Go core plus CLI.
-
-## Getting Started
-
-> Coming soon. Milestone 1 (core parser + CLI) is under active development.
 
 ## Editing API
 
@@ -129,16 +184,6 @@ markx semantic docs/design.md --drift-from design.semantic.json
 
 AI integrations can implement the `core.SemanticLinker` interface. The request shape is intentionally small: one reference, its sentence context, and candidate target sections.
 
-## MVP Roadmap
-
-1. Parse Markdown into Mirror JSON.
-2. Preserve stable section IDs across edits.
-3. Define `.mx` format with embedded stable IDs.
-4. Provide CLI commands: `parse`, `inspect`, `validate`.
-5. Build a read-only structured viewer.
-6. Provide an Editing API for programmatic document operations.
-7. Add optional AI semantic reference analysis.
-
 ## Design Principles
 
 - Deterministic first.
@@ -154,7 +199,7 @@ MarkX ships an out-of-tree plugin for [DeepSeek Harness](https://github.com/deep
 
 The plugin is a plain-JavaScript bundle that shells out to `markx agent` (a compact JSON helper added to the CLI). Reads happen in that subprocess; a write does not — `markx_edit` asks the CLI for the complete edited document (`--emit-source`) and publishes it through the harness filesystem seam, so the model's write stays subject to the same sandbox, approval, and staleness rules as the built-in `write` tool. See [`integrations/dsh/README.md`](integrations/dsh/README.md) for install and usage.
 
-DSH has no central plugin index, so each DSH profile adds the MarkX index source once: enable **Plugins → Experimental plugins → Custom plugin index**, then **Discover → Add index source** → `https://fastly.jsdelivr.net/gh/netscenery/markx@main/integrations/dsh/market/index.json` (backup edge: `https://gcore.jsdelivr.net/gh/netscenery/markx@main/integrations/dsh/market/index.json`). The **MarkX** card then opens and installs from the git source pinned in the index. No account is needed, but the source URL has to be added per profile — it is not a global search. The step-by-step is in [`integrations/dsh/README.md`](integrations/dsh/README.md).
+Install commands are in [Install](#install). DeepSeek Harness can install the published npm package, and the same plugin is listed in awesome-dsh-plugin. A profile can also add the MarkX Discover index directly: enable **Plugins → Experimental plugins → Custom plugin index**, then **Discover → Add index source** → `https://fastly.jsdelivr.net/gh/netscenery/markx@main/integrations/dsh/market/index.json` (backup edge: `https://gcore.jsdelivr.net/gh/netscenery/markx@main/integrations/dsh/market/index.json`).
 
 ## Codex, Cursor, Grok Build, and Antigravity Plugins
 
@@ -162,14 +207,14 @@ The same five tools ship as plugins for [Codex](integrations/codex/), [Cursor](i
 
 ## Swallow Integration
 
-[Swallow](https://github.com/user/swallow) is an AI-powered knowledge management application. It embeds MarkX core for single-file Markdown parsing and structured preview. Swallow has its own multi-format document graph and does not depend on MarkX for multi-document indexing.
+Swallow is a separate knowledge workspace. It can embed MarkX core for single-file Markdown parsing and structured preview, and it keeps its own multi-document graph.
 
 ## License
 
 MarkX uses a split license model:
 
-- **Core, CLI, Mirror JSON spec, `.mx` format spec** — Apache License 2.0. Free to use, embed, and build upon.
-- **Viewer and Editor** — License TBD. These components are planned for product use and will be licensed separately.
+- **Core, CLI, Mirror JSON spec, `.mx` format spec, and `integrations/`** — Apache License 2.0. Free to use, embed, and build upon. The root [LICENSE](LICENSE) file is that text.
+- **Viewer and desktop editor** (`packages/viewer/`, `desktop/`) — not covered by that license yet.
 
 See [LICENSE](LICENSE) for details.
 
