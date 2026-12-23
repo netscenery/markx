@@ -211,16 +211,11 @@ Swallow is a separate knowledge workspace. It can embed MarkX core for single-fi
 
 ## License
 
-MarkX uses a split license model:
-
-- **Core, CLI, Mirror JSON spec, `.mx` format spec, and `integrations/`** — Apache License 2.0. Free to use, embed, and build upon. The root [LICENSE](LICENSE) file is that text.
-- **Viewer and desktop editor** (`packages/viewer/`, `desktop/`) — not covered by that license yet.
-
-See [LICENSE](LICENSE) for details.
+MarkX is licensed under the Apache License 2.0. This covers the core engine, CLI, Mirror JSON and `.mx` specifications, host plugins, viewer, and desktop editor. See [LICENSE](LICENSE).
 
 ## Contributing
 
-Contributions to the core engine and CLI are welcome under the Apache 2.0 license. Please open an issue before submitting large changes.
+Contributions are welcome under the Apache 2.0 license. Please open an issue before submitting large changes.
 
 ## Documentation
 
