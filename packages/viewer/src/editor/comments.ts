@@ -10,6 +10,16 @@ export interface SectionComment {
   titleNorm: string;
   parentTitleNorm: string;
   level: number;
+  /** Visible text the comment points at. Empty comments point at the section heading. */
+  quote: string;
+  prefix: string;
+  suffix: string;
+}
+
+export interface CommentAnchor {
+  quote: string;
+  prefix: string;
+  suffix: string;
 }
 
 export function commentDocumentKey(path: string | null | undefined) {
@@ -18,7 +28,32 @@ export function commentDocumentKey(path: string | null | undefined) {
 
 export function readComments(key: string): SectionComment[] {
   const store = readStore();
-  return (store[key] ?? []).filter(isComment);
+  return (store[key] ?? []).flatMap((value) => {
+    const comment = normalizeComment(value);
+    return comment ? [comment] : [];
+  });
+}
+
+export function locateAnchor(text: string, anchor: CommentAnchor) {
+  const quote = anchor.quote;
+  if (!quote) return null;
+  if (anchor.prefix || anchor.suffix) {
+    const at = text.indexOf(`${anchor.prefix}${quote}${anchor.suffix}`);
+    if (at >= 0) {
+      const start = at + anchor.prefix.length;
+      return { start, end: start + quote.length };
+    }
+  }
+  const indexes: number[] = [];
+  let from = 0;
+  while (from <= text.length) {
+    const at = text.indexOf(quote, from);
+    if (at < 0) break;
+    indexes.push(at);
+    from = at + Math.max(quote.length, 1);
+  }
+  if (indexes.length !== 1) return null;
+  return { start: indexes[0], end: indexes[0] + quote.length };
 }
 
 export function writeComments(key: string, comments: SectionComment[]) {
@@ -70,7 +105,10 @@ export function sameComments(left: SectionComment[], right: SectionComment[]) {
         comment.body === other.body &&
         comment.titleNorm === other.titleNorm &&
         comment.parentTitleNorm === other.parentTitleNorm &&
-        comment.level === other.level
+        comment.level === other.level &&
+        comment.quote === other.quote &&
+        comment.prefix === other.prefix &&
+        comment.suffix === other.suffix
       );
     })
   );
@@ -100,16 +138,24 @@ function readStore(): Record<string, SectionComment[]> {
   }
 }
 
-function isComment(value: unknown): value is SectionComment {
-  if (!value || typeof value !== 'object') return false;
+function normalizeComment(value: unknown): SectionComment | null {
+  if (!value || typeof value !== 'object') return null;
   const comment = value as SectionComment;
-  return (
-    typeof comment.id === 'string' &&
-    typeof comment.sectionId === 'string' &&
-    typeof comment.body === 'string' &&
-    typeof comment.createdAt === 'number' &&
-    typeof comment.titleNorm === 'string' &&
-    typeof comment.parentTitleNorm === 'string' &&
-    typeof comment.level === 'number'
-  );
+  if (
+    typeof comment.id !== 'string' ||
+    typeof comment.sectionId !== 'string' ||
+    typeof comment.body !== 'string' ||
+    typeof comment.createdAt !== 'number' ||
+    typeof comment.titleNorm !== 'string' ||
+    typeof comment.parentTitleNorm !== 'string' ||
+    typeof comment.level !== 'number'
+  ) {
+    return null;
+  }
+  return {
+    ...comment,
+    quote: typeof comment.quote === 'string' ? comment.quote : '',
+    prefix: typeof comment.prefix === 'string' ? comment.prefix : '',
+    suffix: typeof comment.suffix === 'string' ? comment.suffix : '',
+  };
 }

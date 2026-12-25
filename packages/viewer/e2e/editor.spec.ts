@@ -457,10 +457,22 @@ test('a section comment stays attached after rename and reopen', async ({ page }
   await page.getByLabel('Save path').fill(path);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Saved');
-  await page.getByRole('navigation').getByRole('button', { name: 'Second', exact: true }).click();
-  await page.getByLabel('Comment on Second').fill('Needs a source');
+  await page.locator('.markx-editor p', { hasText: 'Body' }).evaluate((el) => {
+    const node = el.firstChild;
+    if (!node) throw new Error('missing paragraph text');
+    const range = document.createRange();
+    range.setStart(node, 0);
+    range.setEnd(node, node.textContent?.length ?? 0);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+  await page.getByRole('button', { name: 'Comment', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Comment', exact: true }).fill('Needs a source');
   await page.getByRole('button', { name: 'Add comment', exact: true }).click();
   await expect(page.getByLabel('Comments')).toContainText('Needs a source');
+  await expect(page.locator('[data-comment-line]')).toBeVisible();
 
   const heading = page.locator('.markx-editor h2');
   await heading.click();
@@ -472,20 +484,20 @@ test('a section comment stays attached after rename and reopen', async ({ page }
   });
   await page.keyboard.insertText('Renamed');
   const comments = page.getByLabel('Comments');
-  await expect(comments.getByRole('button', { name: 'Renamed', exact: true })).toBeVisible();
+  await expect(comments).toContainText('Needs a source');
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Saved');
 
   await page.reload();
   await page.getByRole('button', { name: 'Open recent notes.md' }).click();
-  await expect(page.getByLabel('Comments').getByRole('button', { name: 'Renamed', exact: true })).toBeVisible();
   await expect(page.getByLabel('Comments')).toContainText('Needs a source');
-  await page.getByRole('button', { name: 'Delete comment on Renamed' }).click();
-  await expect(page.getByLabel('Comments')).toContainText('No comments');
+  await expect(page.getByLabel('Comments')).toContainText('Body');
+  await page.getByRole('button', { name: 'Delete comment on Body' }).click();
+  await expect(page.getByLabel('Comments')).toContainText('Select text, then Comment.');
   await page.reload();
   await page.getByRole('button', { name: 'Open recent notes.md' }).click();
-  await expect(page.getByLabel('Comments')).toContainText('No comments');
+  await expect(page.getByLabel('Comments')).toContainText('Select text, then Comment.');
 });
 
 test('deleting a section previews the sections and links it removes', async ({ page }) => {

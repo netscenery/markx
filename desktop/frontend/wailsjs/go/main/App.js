@@ -18,6 +18,10 @@ export function ParseFile(arg1) {
   return window['go']['main']['App']['ParseFile'](arg1);
 }
 
+export function SaveExport(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SaveExport'](arg1, arg2, arg3);
+}
+
 export function SaveFileDialog(arg1) {
   return window['go']['main']['App']['SaveFileDialog'](arg1);
 }
@@ -26,6 +30,6 @@ export function SaveMarkdown(arg1, arg2) {
   return window['go']['main']['App']['SaveMarkdown'](arg1, arg2);
 }
 
-export function SaveExport(arg1, arg2, arg3) {
-  return window['go']['main']['App']['SaveExport'](arg1, arg2, arg3);
+export function SetRecentFiles(arg1) {
+  return window['go']['main']['App']['SetRecentFiles'](arg1);
 }

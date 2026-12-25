@@ -64,7 +64,11 @@ interface MirrorContextValue {
   activeSectionId: string | null;
   setActiveSectionId: (id: string | null) => void;
   comments: SectionComment[];
-  addComment: (sectionId: string, body: string) => void;
+  addComment: (
+    sectionId: string,
+    body: string,
+    anchor?: { quote: string; prefix: string; suffix: string },
+  ) => void;
   deleteComment: (id: string) => void;
   sectionHashes: Record<string, string>;
   workspaceSettings: WorkspaceSettings;
@@ -407,7 +411,11 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     setWorkspaceSettingsState(next);
   }, []);
 
-  const addComment = useCallback((sectionId: string, body: string) => {
+  const addComment = useCallback((
+    sectionId: string,
+    body: string,
+    anchor?: { quote: string; prefix: string; suffix: string },
+  ) => {
     const current = mirrorRef.current;
     const section = current?.sections.find((item) => item.id === sectionId);
     const trimmed = body.trim();
@@ -419,6 +427,9 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
         sectionId,
         body: trimmed,
         createdAt: Date.now(),
+        quote: anchor?.quote ?? '',
+        prefix: anchor?.prefix ?? '',
+        suffix: anchor?.suffix ?? '',
         ...commentLocator(section, current.sections),
       },
     ];

@@ -17,6 +17,7 @@ import {
   replaceMatch,
   wrapIndex,
 } from '../editor/find';
+import { CommentMargin } from './CommentMargin';
 import { TiptapEditor, type EditorFindHandle } from './TiptapEditor';
 import { RecoveryChoices } from './RecoveryChoices';
 import { recoveryKey, type RecoverySnapshot } from '../editor/recovery';
@@ -52,6 +53,7 @@ export function DocumentWorkspace() {
   const [findCount, setFindCount] = useState(0);
   const [revealToken, setRevealToken] = useState(0);
   const editorRef = useRef<EditorFindHandle>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
   const sourceRef = useRef<HTMLTextAreaElement>(null);
   const findRef = useRef<HTMLInputElement>(null);
   const replaceRef = useRef<HTMLInputElement>(null);
@@ -268,12 +270,18 @@ export function DocumentWorkspace() {
     field.scrollTop = Math.max(0, (line - 3) * 20);
   }, [surface, findOpen, markdown, findQuery, matchCase, findIndex, revealToken]);
 
+  const title = mirror?.document.title || 'Untitled';
+
   return (
-    <div className="min-h-screen flex flex-col">
-      <div className="sticky top-0 z-10 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="markx-toolbar !m-0">
+    <div className="markx-workspace">
+      <header className="markx-ribbon">
+        <div className="markx-ribbon-title">
+          <span>{title}</span>
+          {dirty && <span className="markx-ribbon-dirty">Unsaved</span>}
+        </div>
+        <div className="markx-ribbon-row">
+          <div className="markx-ribbon-groups">
+            <div className="markx-toolbar markx-ribbon-group">
               <button
                 title="Rendered preview"
                 aria-label="Rendered preview"
@@ -291,7 +299,7 @@ export function DocumentWorkspace() {
                 <Code size={18} />
               </button>
             </div>
-            <label className="flex gap-2 items-center text-sm">
+            <label className="markx-ribbon-check">
               <input
                 type="checkbox"
                 checked={showHeadingNumbers}
@@ -306,23 +314,25 @@ export function DocumentWorkspace() {
             >
               Find
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                void exportNumbered();
-              }}
-              disabled={saving}
-            >
-              Export numbered Markdown
-            </button>
-            <button type="button" onClick={() => void exportHtml()} disabled={saving}>
-              Export HTML
-            </button>
-            <button type="button" onClick={exportPdf} disabled={saving}>
-              Export PDF
-            </button>
+            <div className="markx-ribbon-group">
+              <button
+                type="button"
+                onClick={() => {
+                  void exportNumbered();
+                }}
+                disabled={saving}
+              >
+                Export numbered Markdown
+              </button>
+              <button type="button" onClick={() => void exportHtml()} disabled={saving}>
+                Export HTML
+              </button>
+              <button type="button" onClick={exportPdf} disabled={saving}>
+                Export PDF
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="markx-ribbon-end">
             <button
               title="Save"
               aria-label="Save"
@@ -330,9 +340,9 @@ export function DocumentWorkspace() {
               onClick={() => {
                 void save();
               }}
-              className="p-2 rounded border border-zinc-300 disabled:opacity-35"
             >
-              <Save size={18} />
+              <Save size={16} />
+              Save
             </button>
             {serverMode !== 'desktop' && (
               <button
@@ -349,16 +359,9 @@ export function DocumentWorkspace() {
               aria-label="Edit"
               aria-checked={editing}
               onClick={() => setEditing(!editing)}
-              className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-sm ${editing ? 'bg-blue-600 text-white' : 'bg-zinc-200 text-zinc-700'}`}
+              className="markx-mode"
             >
-              <span
-                className={`w-7 rounded-full p-0.5 ${editing ? 'bg-blue-400' : 'bg-zinc-400'}`}
-              >
-                <span
-                  className={`block w-3 h-3 bg-white rounded-full ${editing ? 'translate-x-3' : ''}`}
-                />
-              </span>
-              Edit
+              {editing ? 'Editing' : 'Reading'}
             </button>
           </div>
         </div>
@@ -463,7 +466,10 @@ export function DocumentWorkspace() {
             </button>
           </div>
         )}
-      </div>
+      </header>
+      <div className="markx-stage">
+      <div ref={pageRef} className="markx-page">
+      <div className="min-w-0 flex-1">
       <TiptapEditor
         ref={editorRef}
         value={documentBody(markdown)}
@@ -488,9 +494,18 @@ export function DocumentWorkspace() {
           onChange={(e) => setDraft(e.target.value)}
           spellCheck={false}
           wrap="soft"
-          className="markx-source m-4 p-4 min-h-[80vh] font-mono text-sm border border-zinc-300 rounded resize-y"
+          className="markx-source"
         />
       )}
+      </div>
+      <CommentMargin pageRef={pageRef} />
+      </div>
+      </div>
+      <footer className="markx-status">
+        <span>{editing ? 'Editing' : 'Reading'}</span>
+        <span>{surface === 'source' ? 'Markdown' : 'Page'}</span>
+        <span>{dirty ? 'Unsaved changes' : 'Saved'}</span>
+      </footer>
     </div>
   );
 }

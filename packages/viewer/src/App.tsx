@@ -6,7 +6,6 @@ import { OutlinePanel } from './components/OutlinePanel';
 import { DiagnosticPanel } from './components/DiagnosticPanel';
 import { DocumentInfo } from './components/DocumentInfo';
 import { LinkPanel } from './components/LinkPanel';
-import { CommentPanel } from './components/CommentPanel';
 import { ImpactPanel } from './components/ImpactPanel';
 import { QualityPanel } from './components/QualityPanel';
 import { DocumentWorkspace } from './components/DocumentWorkspace';
@@ -101,8 +100,8 @@ function EditorLayout() {
 
 function EditorShell({ children, error, loading, mirror }: { children: ReactNode; error: string | null; loading: boolean; mirror: ReturnType<typeof useMirror>['mirror'] }) {
   return (
-    <div className="min-h-screen bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 flex flex-col sm:flex-row">
-      <aside className="w-full sm:w-72 shrink-0 border-r border-zinc-200 dark:border-zinc-800 overflow-y-auto sm:sticky top-0 max-h-64 sm:max-h-none sm:h-screen">
+    <div className="markx-app flex flex-col sm:flex-row">
+      <aside className="markx-nav w-full shrink-0 overflow-y-auto sm:sticky top-0 max-h-64 sm:max-h-none sm:h-screen">
         <CommandPalette />
         {mirror ? (
           <>
@@ -113,9 +112,6 @@ function EditorShell({ children, error, loading, mirror }: { children: ReactNode
             </div>
             <div className="border-t border-zinc-200 dark:border-zinc-800">
               <ImpactPanel />
-            </div>
-            <div className="border-t border-zinc-200 dark:border-zinc-800">
-              <CommentPanel />
             </div>
             <div className="border-t border-zinc-200 dark:border-zinc-800">
               <DiagnosticPanel />
@@ -136,7 +132,7 @@ function EditorShell({ children, error, loading, mirror }: { children: ReactNode
           </div>
         )}
       </aside>
-      <main className={`flex-1 min-w-0 overflow-y-auto ${mirror ? '' : 'flex items-center justify-center p-4 bg-zinc-50 dark:bg-zinc-950'}`}>
+      <main className={`markx-main${mirror ? '' : ' markx-main-empty'}`}>
         {loading && (
           <div className="fixed right-4 top-4 z-20 rounded bg-zinc-900 px-3 py-2 text-sm text-white shadow">
             <span>Loading...</span>

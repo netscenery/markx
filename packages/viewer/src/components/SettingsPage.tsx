@@ -5,7 +5,7 @@ export function SettingsPage({ onClose }: { onClose: () => void }) {
     useMirror();
 
   return (
-    <section aria-label="Settings" className="mx-auto max-w-xl p-6">
+    <section aria-label="Settings" className="markx-settings">
       <button type="button" className="text-sm underline" onClick={onClose}>
         {mirror ? 'Back to document' : 'Close settings'}
       </button>

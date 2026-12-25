@@ -74,13 +74,9 @@ export function CommandPalette() {
     },
     onComment: (section) => {
       setActiveSectionId(section.id);
-      requestAnimationFrame(() => {
-        document
-          .querySelector<HTMLTextAreaElement>(
-            `[data-comment-for="${CSS.escape(section.id)}"]`,
-          )
-          ?.focus();
-      });
+      window.dispatchEvent(
+        new CustomEvent('markx:comment-section', { detail: { sectionId: section.id } }),
+      );
     },
     onWorkspace: (name) => runWorkspaceCommand(name),
     onReveal: (label) => {
@@ -268,7 +264,7 @@ function buildCommands({
         id: `comment-${section.id}`,
         title: `Comment on ${title}`,
         group: 'Review',
-        keywords: 'annotation',
+        keywords: 'annotation 批注',
         run: () => onComment(section),
       });
     }

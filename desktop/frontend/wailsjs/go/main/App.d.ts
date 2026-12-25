@@ -11,8 +11,10 @@ export function ParseContent(arg1:string,arg2:string):Promise<main.ParseResult>;
 
 export function ParseFile(arg1:string):Promise<main.ParseResult>;
 
+export function SaveExport(arg1:string,arg2:string,arg3:string):Promise<main.SaveResult>;
+
 export function SaveFileDialog(arg1:string):Promise<string>;
 
 export function SaveMarkdown(arg1:string,arg2:string):Promise<main.SaveResult>;
 
-export function SaveExport(arg1:string,arg2:string,arg3:string):Promise<main.SaveResult>;
+export function SetRecentFiles(arg1:Array<string>):Promise<void>;

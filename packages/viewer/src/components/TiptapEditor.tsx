@@ -330,7 +330,7 @@ export const TiptapEditor = forwardRef(function TiptapEditor(
     });
   };
   return (
-    <div hidden={!visible} className="p-4">
+    <div hidden={!visible} className="markx-editor-frame">
       {editable && (
         <div className="markx-toolbar" role="toolbar" aria-label="Formatting">
           <Tool

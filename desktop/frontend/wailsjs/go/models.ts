@@ -142,28 +142,20 @@ export namespace core {
 	        this.message = source["message"];
 	    }
 	}
-	export class Diagnostic {
-	    id: string;
-	    severity: string;
-	    code: string;
-	    message: string;
+	export class DiagnosticFix {
+	    label: string;
 	    range: SourceRange;
-	    related_section_ids?: string[];
-	    status: string;
+	    replacement: string;
 	
 	    static createFrom(source: any = {}) {
-	        return new Diagnostic(source);
+	        return new DiagnosticFix(source);
 	    }
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.id = source["id"];
-	        this.severity = source["severity"];
-	        this.code = source["code"];
-	        this.message = source["message"];
+	        this.label = source["label"];
 	        this.range = this.convertValues(source["range"], SourceRange);
-	        this.related_section_ids = source["related_section_ids"];
-	        this.status = source["status"];
+	        this.replacement = source["replacement"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -184,6 +176,51 @@ export namespace core {
 		    return a;
 		}
 	}
+	export class Diagnostic {
+	    id: string;
+	    severity: string;
+	    code: string;
+	    message: string;
+	    range: SourceRange;
+	    related_section_ids?: string[];
+	    status: string;
+	    fix?: DiagnosticFix;
+	
+	    static createFrom(source: any = {}) {
+	        return new Diagnostic(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.severity = source["severity"];
+	        this.code = source["code"];
+	        this.message = source["message"];
+	        this.range = this.convertValues(source["range"], SourceRange);
+	        this.related_section_ids = source["related_section_ids"];
+	        this.status = source["status"];
+	        this.fix = this.convertValues(source["fix"], DiagnosticFix);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class DiffDocRef {
 	    id: string;
 	    path: string;

@@ -129,11 +129,7 @@ export function FileLoader() {
       onDragOver={e => { e.preventDefault(); setDragging(true); }}
       onDragLeave={() => setDragging(false)}
       onDrop={handleDrop}
-      className={`flex flex-col items-center justify-center gap-6 p-12 border-2 border-dashed rounded-xl transition-colors ${
-        dragging
-          ? 'border-blue-400 bg-blue-50 dark:bg-blue-950/20'
-          : 'border-zinc-300 dark:border-zinc-700'
-      }`}
+      className={`markx-start${dragging ? ' is-dragging' : ''}`}
     >
       <div className="text-center">
         <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100 mb-2">
@@ -153,7 +149,7 @@ export function FileLoader() {
           <button
             type="button"
             onClick={() => newDocument()}
-            className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+            className="markx-primary"
           >
             New Document
           </button>
@@ -167,7 +163,7 @@ export function FileLoader() {
                 setError(e instanceof Error ? e.message : 'Failed to open file dialog');
               }
             }}
-            className="px-6 py-2.5 bg-zinc-700 text-white rounded-lg hover:bg-zinc-800 transition-colors text-sm font-medium"
+            className="markx-secondary"
           >
             Open File...
           </button>
@@ -177,7 +173,7 @@ export function FileLoader() {
           <button
             type="button"
             onClick={() => newDocument()}
-            className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+            className="markx-primary"
           >
             New Document
           </button>
@@ -194,7 +190,7 @@ export function FileLoader() {
           <button
             type="button"
             onClick={() => filePickerRef.current?.click()}
-            className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+            className="markx-primary"
           >
             Open File...
           </button>
@@ -217,7 +213,7 @@ export function FileLoader() {
             <button
               type="button"
               onClick={handlePathSubmit}
-              className="px-4 py-2 bg-zinc-600 text-white rounded-lg hover:bg-zinc-700 transition-colors text-sm font-medium shrink-0"
+              className="markx-secondary"
             >
               Go
             </button>
@@ -227,7 +223,7 @@ export function FileLoader() {
         <div className="flex gap-3">
           <button
             onClick={() => newDocument()}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+            className="markx-primary"
           >
             New Document
           </button>
@@ -240,7 +236,7 @@ export function FileLoader() {
           />
           <button
             onClick={() => mirrorInputRef.current?.click()}
-            className="px-4 py-2 bg-zinc-700 text-white rounded-lg hover:bg-zinc-800 transition-colors text-sm font-medium"
+            className="markx-secondary"
           >
             Load Mirror JSON
           </button>
@@ -259,7 +255,7 @@ export function FileLoader() {
           />
           <button
             onClick={() => mdInputRef.current?.click()}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+            className="markx-primary"
           >
             Load Markdown File
           </button>

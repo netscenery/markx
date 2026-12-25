@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   commentDocumentKey,
+  locateAnchor,
   readComments,
   rebindComments,
   writeComments,
@@ -49,6 +50,9 @@ function comment(patch: Partial<SectionComment> = {}): SectionComment {
     titleNorm: 'second',
     parentTitleNorm: 'title',
     level: 2,
+    quote: '',
+    prefix: '',
+    suffix: '',
     ...patch,
   };
 }
@@ -105,6 +109,23 @@ describe('section comments', () => {
       ],
     );
     expect(next[0].sectionId).toBe('old');
+  });
+
+  it('finds one marked passage and uses the surrounding text when it repeats', () => {
+    expect(locateAnchor('See the body.', { quote: 'body', prefix: 'the ', suffix: '.' })).toEqual({
+      start: 8,
+      end: 12,
+    });
+    expect(
+      locateAnchor('body and body', { quote: 'body', prefix: 'and ', suffix: '' }),
+    ).toEqual({ start: 9, end: 13 });
+    expect(locateAnchor('body and body', { quote: 'body', prefix: '', suffix: '' })).toBeNull();
+    expect(locateAnchor('gone', { quote: 'body', prefix: '', suffix: '' })).toBeNull();
+  });
+
+  it('keeps a marked passage when an older comment has no quote', () => {
+    writeComments('doc', [comment({ quote: undefined as unknown as string })]);
+    expect(readComments('doc')[0].quote).toBe('');
   });
 
   it('stores comments separately for each document path', () => {
