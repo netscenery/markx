@@ -1,11 +1,14 @@
 {
   "name": "markx",
   "displayName": "MarkX",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Structured Markdown editing: outline, section read, links, diagnostics, and structure-aware edits via the MarkX engine — read and change .md/.mx documents by section id instead of whole files.",
   "author": {
-    "name": "MarkX"
+    "name": "netscenery"
   },
+  "homepage": "https://github.com/netscenery/markx",
+  "repository": "https://github.com/netscenery/markx",
+  "logo": "assets/logo.png",
   "license": "Apache-2.0",
   "keywords": [
     "markdown",

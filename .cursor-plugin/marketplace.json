@@ -1,0 +1,13 @@
+{
+  "name": "markx",
+  "owner": {
+    "name": "netscenery"
+  },
+  "plugins": [
+    {
+      "name": "markx",
+      "source": "integrations/cursor",
+      "description": "Read and edit Markdown by section and block id instead of rewriting the whole file."
+    }
+  ]
+}

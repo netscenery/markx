@@ -14,16 +14,18 @@ edited by section id instead of whole-file reads and rewrites.
 
 ## Install
 
-Cursor loads plugins from `.cursor-plugin/plugin.json`. Install locally:
+Cursor loads plugins from `.cursor-plugin/plugin.json`. Install a prebuilt `markx`, then copy the plugin:
 
 ```sh
+curl -fsSL https://raw.githubusercontent.com/netscenery/markx/main/scripts/install-markx.sh | sh
+git clone --depth 1 https://github.com/netscenery/markx.git
 mkdir -p ~/.cursor/plugins/local
-cp -R integrations/cursor ~/.cursor/plugins/local/markx
+cp -R markx/integrations/cursor ~/.cursor/plugins/local/markx
 ```
 
-Then enable the plugin in Cursor's plugins panel and trust it so its MCP
-server attaches. The server path uses `${CURSOR_PLUGIN_ROOT}`, so the same
-config works wherever Cursor installs the plugin.
+Add `~/.local/bin` to `PATH` if needed. Then enable the plugin in Cursor's plugins panel and trust it so its MCP server attaches. The server path uses `${CURSOR_PLUGIN_ROOT}`, so the same config works wherever Cursor installs the plugin.
+
+Privacy and terms: [PRIVACY.md](../../PRIVACY.md), [TERMS.md](../../TERMS.md).
 
 ## markx binary
 
@@ -33,6 +35,4 @@ The MCP server resolves the `markx` engine in this order:
 2. a platform build shipped beside the server (`server/dist/markx-<os>-<arch>[.exe]`),
 3. a `markx` on `PATH`.
 
-Build one with `go build -o markx ./cmd/markx` from the MarkX repository, or
-run `integrations/mcp-server/scripts/build.sh` to produce the cross-compiled
-set. If none resolves, the first tool call fails with an actionable message.
+The install script above puts a release build on `PATH`. To build from source instead: `go build -o markx ./cmd/markx`, or run `integrations/mcp-server/scripts/build.sh` to produce the cross-compiled set. If none resolves, the first tool call fails with an actionable message.

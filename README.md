@@ -4,6 +4,9 @@ MarkX lets a coding agent read and edit Markdown by section and block id. `markx
 
 Under those tools is a deterministic engine: Markdown in, a Mirror JSON document model out. The same model powers the CLI and the desktop editor. AI is optional and is not part of the parser.
 
+![MarkX editor showing the outline and a document page](docs/images/editor-prd.png)
+
+
 ## Install
 
 ### DeepSeek Harness
@@ -25,15 +28,13 @@ Backup edge: `https://gcore.jsdelivr.net/gh/netscenery/markx@main/integrations/d
 ### Cursor
 
 ```sh
-git clone https://github.com/netscenery/markx.git
-cd markx
-go build -o markx ./cmd/markx
-export MARKX_BINARY="$PWD/markx"
+curl -fsSL https://raw.githubusercontent.com/netscenery/markx/main/scripts/install-markx.sh | sh
+git clone --depth 1 https://github.com/netscenery/markx.git
 mkdir -p ~/.cursor/plugins/local
-cp -R integrations/cursor ~/.cursor/plugins/local/markx
+cp -R markx/integrations/cursor ~/.cursor/plugins/local/markx
 ```
 
-Enable MarkX in Cursor's plugins panel and trust it so the MCP server attaches. See [`integrations/cursor/README.md`](integrations/cursor/README.md).
+The script installs a prebuilt `markx` into `~/.local/bin`. Add that directory to `PATH`, then enable MarkX in Cursor's plugins panel and trust it so the MCP server attaches. Windows builds are `markx-windows-amd64.exe` and `markx-windows-arm64.exe` on the [v0.2.0 release](https://github.com/netscenery/markx/releases/tag/v0.2.0). See [`integrations/cursor/README.md`](integrations/cursor/README.md).
 
 ### Codex
 
@@ -55,16 +56,18 @@ grok plugin install markx --trust
 agy plugin install integrations/antigravity
 ```
 
-The other four hosts do not commit a `markx` binary. Build one with `go build -o markx ./cmd/markx`, put it on `PATH`, or set `MARKX_BINARY`. `integrations/mcp-server/scripts/build.sh` writes platform binaries into each plugin's `server/dist/`.
+The other four hosts do not commit a `markx` binary. Install one with `scripts/install-markx.sh`, put it on `PATH`, or set `MARKX_BINARY`. Building from source still works: `go build -o markx ./cmd/markx`. `integrations/mcp-server/scripts/build.sh` writes platform binaries into each plugin's `server/dist/`.
 
 ### CLI
 
 ```sh
-go build -o markx ./cmd/markx
-./markx parse docs/design.md
-./markx inspect docs/design.md
-./markx validate docs/design.md
+curl -fsSL https://raw.githubusercontent.com/netscenery/markx/main/scripts/install-markx.sh | sh
+markx parse docs/design.md
+markx inspect docs/design.md
+markx validate docs/design.md
 ```
+
+To build from source instead: `go build -o markx ./cmd/markx`.
 
 ## Why MarkX?
 
@@ -74,11 +77,26 @@ Markdown is portable, but most Markdown tools only render text. Long-lived docum
 - block ranges and hashes
 - document outlines
 - explicit link resolution
-- diagnostics for broken links and hard-coded section numbers
-- impact analysis after section edits
-- safe draft/preview/promote editing workflows
+- diagnostics for broken links and English phrases such as "section 3.2"
+- an editor preview of what a section move or delete will touch
+- safe draft, preview, and promote editing workflows
 
-MarkX provides the deterministic document model underneath those features.
+MarkX provides the deterministic document model underneath those features. The agent tools do not yet build a knowledge graph between sections, and the outline currently returns the full heading tree in one call.
+
+## Measured on long files
+
+Counts use `tiktoken` `cl100k_base`. The baseline is a numbered whole-file read, the shape an agent read tool returns. MarkX is one `markx_outline` plus one `markx_read`, pretty-printed the way the MCP server returns JSON.
+
+| Document | Size | Whole-file read | Outline + one section | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| [Kubernetes Deployment](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/) | 68 KB, 39 sections | 20,701 | 3,954 | 5.2× |
+| [Node.js ECMAScript modules](https://nodejs.org/api/esm.html) | 50 KB, 47 sections | 17,422 | 4,718 | 3.7× |
+| A private design document | 258 KB, 5,296 lines, 181 sections | 100,680 | 19,935 | 5.1× |
+| This repository's PRD | 30 KB, 59 sections | 8,747 | 6,110 | 1.4× |
+
+Changing one paragraph in the Kubernetes page costs 7,440 tokens with MarkX and 36,751 if the agent rewrites the file. A precise whole-file patch of that same paragraph is 20,748 tokens, still higher than the MarkX edit.
+
+The saving shows up when the file is long and the task touches a few sections. On the 22 KB editor plan in this repository, outline plus one section is 5,136 tokens against a 5,617-token whole-file read.
 
 ## Core Idea
 
@@ -219,4 +237,4 @@ Contributions are welcome under the Apache 2.0 license. Please open an issue bef
 
 ## Documentation
 
-See [docs/PRD.md](docs/PRD.md) for the product requirements document.
+See [docs/PRD.md](docs/PRD.md) for the product requirements document. Privacy and terms for the plugins are in [PRIVACY.md](PRIVACY.md) and [TERMS.md](TERMS.md).
