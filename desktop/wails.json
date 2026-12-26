@@ -2,15 +2,18 @@
   "$schema": "https://wails.io/schemas/config.v2.json",
   "name": "markx",
   "outputfilename": "markx",
-  "frontend:install": "npm --prefix ../../packages/viewer install",
+  "frontend:install": "npm --prefix ../../packages/viewer ci",
   "frontend:build": "npm run build",
   "frontend:dev:watcher": "npm run dev",
   "frontend:dev:serverUrl": "auto",
   "author": {
-    "name": "esengine"
+    "name": "netscenery"
   },
   "info": {
+    "companyName": "netscenery",
     "productName": "MarkX",
+    "productVersion": "0.2.0",
+    "copyright": "Copyright 2026 netscenery",
     "comments": "MarkX — deterministic Markdown document viewer, built on Wails."
   }
 }

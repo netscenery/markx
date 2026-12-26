@@ -69,6 +69,18 @@ markx validate docs/design.md
 
 To build from source instead: `go build -o markx ./cmd/markx`.
 
+### Desktop editor
+
+Download an unsigned desktop package from the [latest release](https://github.com/netscenery/markx/releases/latest):
+
+- macOS: `MarkX-darwin-arm64.zip`
+- Windows: `MarkX-windows-amd64-installer.exe`
+- Linux: `MarkX-linux-amd64.tar.gz`
+
+These packages are built on GitHub-hosted runners, the same way Swallow publishes its desktop builds. They are not Developer ID signed or notarized. On macOS, right-click the app and choose Open, or allow it in System Settings → Privacy & Security. If macOS says the app is damaged, run `xattr -cr /Applications/MarkX.app`. On Windows, SmartScreen may ask you to confirm with More info → Run anyway. Linux needs GTK 3 and WebKit2GTK 4.1. Details are in [`desktop/README.md`](desktop/README.md).
+
+To rebuild the packages, push a `v*` tag or run the **Release desktop** workflow.
+
 ## Why MarkX?
 
 Markdown is portable, but most Markdown tools only render text. Long-lived documents need more structure:
@@ -237,4 +249,4 @@ Contributions are welcome under the Apache 2.0 license. Please open an issue bef
 
 ## Documentation
 
-See [docs/PRD.md](docs/PRD.md) for the product requirements document. Privacy and terms for the plugins are in [PRIVACY.md](PRIVACY.md) and [TERMS.md](TERMS.md).
+See [docs/PRD.md](docs/PRD.md) for the product requirements document. Desktop packaging and first-open steps are in [desktop/README.md](desktop/README.md). Privacy and terms for the plugins are in [PRIVACY.md](PRIVACY.md) and [TERMS.md](TERMS.md).
