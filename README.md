@@ -1,11 +1,34 @@
 # MarkX
 
-MarkX lets a coding agent read and edit Markdown by section and block id. `markx_outline`, `markx_read`, `markx_links`, `markx_diagnostics`, and `markx_edit` return one section or apply one structural edit, so the model does not read or rewrite the whole file.
+MarkX has two core surfaces on one deterministic engine: Markdown in, a Mirror JSON document model out. AI is optional and is not part of the parser.
 
-Under those tools is a deterministic engine: Markdown in, a Mirror JSON document model out. The same model powers the CLI and the desktop editor. AI is optional and is not part of the parser.
+## Desktop editor
+
+MarkX is a structured cross-platform desktop Markdown editor for macOS, Windows, and Linux (Wails + React), built for long-lived specs, PRDs, and technical docs.
+
+- Clean standard Markdown, with no wikilinks or private syntax
+- 100% offline, without AI
+- Rendered and source editing
+- Live outline
+- Optional auto heading numbering that does not mutate source Markdown
+- Structural diagnostics for broken links, duplicate headings, unstable anchors, and hard-coded `"see section 3.2"` references
+- Impact preview before moving or deleting sections
 
 ![MarkX editor showing the outline and a document page](docs/images/editor-prd.png)
 
+## Coding-agent toolkit
+
+The same pure-Go deterministic Mirror JSON engine powers `markx_outline`, `markx_read`, `markx_links`, `markx_diagnostics`, and `markx_edit` for Cursor, Codex, Grok Build, DeepSeek Harness, and Antigravity. Each tool returns one section or applies one structural edit, so the model does not read or rewrite the whole file.
+
+Counts use `tiktoken` (`cl100k_base`). The baseline is a numbered whole-file read. MarkX is one `markx_outline` plus one `markx_read`.
+
+| Document | Size | Whole-file read | Outline + one section | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| [Kubernetes Deployment](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/) | 68 KB, 39 sections | 20,701 | 3,954 | 5.2× |
+| [Node.js ESM docs](https://nodejs.org/api/esm.html) | 50 KB, 47 sections | 17,422 | 4,718 | 3.7× |
+| Internal design doc | 258 KB, 5,296 lines, 181 sections | 100,680 | 19,935 | 5.1× |
+
+Editing 1 paragraph in the Kubernetes doc costs 7,440 tokens with MarkX, versus 36,751 for a whole-file rewrite or 20,748 for a whole-file patch. Gains show up on long documents when a task touches a few sections. Files around 20 KB are similar either way.
 
 ## Install
 
@@ -97,18 +120,15 @@ MarkX provides the deterministic document model underneath those features. The a
 
 ## Measured on long files
 
-Counts use `tiktoken` `cl100k_base`. The baseline is a numbered whole-file read, the shape an agent read tool returns. MarkX is one `markx_outline` plus one `markx_read`, pretty-printed the way the MCP server returns JSON.
+The hero table uses `tiktoken` `cl100k_base`. The baseline is a numbered whole-file read, the shape an agent read tool returns. MarkX is one `markx_outline` plus one `markx_read`, pretty-printed the way the MCP server returns JSON.
+
+The same measurement on shorter files in this repository:
 
 | Document | Size | Whole-file read | Outline + one section | Ratio |
 | --- | --- | ---: | ---: | ---: |
-| [Kubernetes Deployment](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/) | 68 KB, 39 sections | 20,701 | 3,954 | 5.2× |
-| [Node.js ECMAScript modules](https://nodejs.org/api/esm.html) | 50 KB, 47 sections | 17,422 | 4,718 | 3.7× |
-| A private design document | 258 KB, 5,296 lines, 181 sections | 100,680 | 19,935 | 5.1× |
 | This repository's PRD | 30 KB, 59 sections | 8,747 | 6,110 | 1.4× |
 
-Changing one paragraph in the Kubernetes page costs 7,440 tokens with MarkX and 36,751 if the agent rewrites the file. A precise whole-file patch of that same paragraph is 20,748 tokens, still higher than the MarkX edit.
-
-The saving shows up when the file is long and the task touches a few sections. On the 22 KB editor plan in this repository, outline plus one section is 5,136 tokens against a 5,617-token whole-file read.
+On the 22 KB editor plan in this repository, outline plus one section is 5,136 tokens against a 5,617-token whole-file read.
 
 ## Core Idea
 
