@@ -370,7 +370,7 @@ function diagnosticsTool(ctx, binaryPath, timeoutMs) {
 function editTool(ctx, binaryPath, timeoutMs) {
   return {
     name: 'markx_edit',
-    description: 'Apply structure-aware edits to a Markdown file by section/block id and return a compact diff plus the new outline. With write set the edited document is published through the harness filesystem (same sandbox and staleness rules as the write tool); the default previews the diff without touching the file. Operation types: section.rename, section.move, section.insert, section.delete, section.replace_content, block.insert, block.replace, block.delete — block ids come from markx_read. Prefer this over raw text edits: you address structure by id and never reproduce surrounding text.',
+    description: 'Apply structure-aware edits to a Markdown file by section/block id and return a compact diff plus the new outline. The result also includes post-edit link and heading-anchor diagnostics (including broken references in nearby Markdown files). With write set the edited document is published through the harness filesystem (same sandbox and staleness rules as the write tool); the default previews the diff without touching the file. Operation types: section.rename, section.move, section.insert, section.delete, section.replace_content, block.insert, block.replace, block.delete — block ids come from markx_read. Prefer this over raw text edits: you address structure by id and never reproduce surrounding text.',
     parameters: {
       type: 'object',
       properties: {
@@ -422,6 +422,8 @@ function editTool(ctx, binaryPath, timeoutMs) {
             },
           },
           sections: { type: 'array', items: SECTION_ITEM_SCHEMA },
+          diagnostics: { type: 'array', items: { type: 'object', additionalProperties: true } },
+          link_check: { type: 'object', additionalProperties: true },
         },
       },
       render: (_args, value) => [{ type: 'text', text: formatEdit(value) }],
@@ -453,6 +455,7 @@ function editTool(ctx, binaryPath, timeoutMs) {
       // The CLI never writes: --emit-source returns the exact bytes to publish,
       // and this tool publishes them through ctx.fs.
       const argv = ['agent', '--op', 'edit', '--path', path]
+      if (cwd) argv.push('--workspace', cwd)
       if (write) argv.push('--emit-source')
       const { stdout } = await runAgent(ctx, exec, argv, JSON.stringify(args.operations), binaryPath)
       const value = JSON.parse(stdout)
@@ -540,11 +543,16 @@ function formatEdit(value) {
   if (summary.blocks_removed) bits.push(`${summary.blocks_removed} blocks removed`)
   if (summary.blocks_modified) bits.push(`${summary.blocks_modified} blocks modified`)
   if (summary.links_broken) bits.push(`${summary.links_broken} links broken`)
+  if (value?.link_check?.broken) bits.push(`${value.link_check.broken} broken link/anchor diagnostics`)
   if (bits.length > 0) parts.push(bits.join(', '))
   for (const change of value?.changes ?? []) {
     const detail = (change.changes ?? []).join(', ')
     const title = change.title ? ` "${change.title}"` : ''
     parts.push(`${change.status} ${change.id}${title}${detail ? ` (${detail})` : ''}`)
+  }
+  for (const diagnostic of value?.diagnostics ?? []) {
+    const where = diagnostic.path ? `${diagnostic.path}:${diagnostic.start_line ?? '?'}` : `line ${diagnostic.start_line ?? '?'}`
+    parts.push(`[${diagnostic.severity ?? 'error'}] ${diagnostic.code}: ${diagnostic.message} (${where})`)
   }
   return parts.join('\n')
 }

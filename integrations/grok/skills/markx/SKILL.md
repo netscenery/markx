@@ -23,6 +23,7 @@ This plugin gives Grok Build the MarkX structured-Markdown tool suite so documen
 - `markx_outline` first for structure and section ids; `markx_read` one section by id (never read a whole Markdown file); `markx_links` / `markx_diagnostics` for references and structural problems; `markx_edit` to change the document by section/block id, with `write` set only when the change should be published.
 - Section ids derive from the file path and heading text, so re-run `markx_outline` after inserting, moving, or renaming headings, and after any write.
 - Block ids for `block.insert` / `block.replace` / `block.delete` come from `markx_read`.
+- After `markx_edit`, read the returned `diagnostics` and `link_check` for broken internal links or heading anchors, including references in nearby Markdown files.
 
 ## markx binary resolution
 

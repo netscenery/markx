@@ -16,6 +16,7 @@ var (
 	agentOp         string
 	agentPath       string
 	agentSectionID  string
+	agentWorkspace  string
 	agentWrite      bool
 	agentEmitSource bool
 )
@@ -23,7 +24,7 @@ var (
 var agentCmd = &cobra.Command{
 	Use:   "agent [--op outline|read|links|diagnostics|edit] --path <file>",
 	Short: "Compact JSON helpers for AI agent integrations",
-	Long:  "Emit compact structured Markdown facts (outline, section read, links, diagnostics, or a structure-aware edit) for agent tool integrations. Edit operations are read as a JSON array from stdin.",
+	Long:  "Emit compact structured Markdown facts (outline, section read, links, diagnostics, or a structure-aware edit) for agent tool integrations. Edit operations are read as a JSON array from stdin. After an edit, the result includes compact link and heading-anchor diagnostics for the file and nearby Markdown notes.",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if agentPath == "" {
@@ -174,7 +175,16 @@ type agentDiagnostic struct {
 	Code              string   `json:"code"`
 	Message           string   `json:"message"`
 	StartLine         int      `json:"start_line"`
+	Path              string   `json:"path,omitempty"`
+	Href              string   `json:"href,omitempty"`
 	RelatedSectionIDs []string `json:"related_section_ids,omitempty"`
+}
+
+type agentLinkCheck struct {
+	Broken       int `json:"broken"`
+	Introduced   int `json:"introduced"`
+	Resolved     int `json:"resolved"`
+	FilesScanned int `json:"files_scanned"`
 }
 
 type agentDiagnostics struct {
@@ -202,6 +212,11 @@ type agentEdit struct {
 	Summary  core.DiffSummary `json:"summary"`
 	Changes  []agentChange    `json:"changes"`
 	Sections []agentSection   `json:"sections"`
+	// Diagnostics and LinkCheck report broken internal links and heading
+	// anchors after the edit, including a targeted scan of nearby Markdown
+	// files, so a caller can catch stale references without another round-trip.
+	Diagnostics []agentDiagnostic `json:"diagnostics"`
+	LinkCheck   agentLinkCheck    `json:"link_check"`
 	// Source carries the complete edited document when --emit-source is set, so
 	// a caller can perform the write itself instead of having this process do it.
 	Source string `json:"source,omitempty"`
@@ -400,6 +415,11 @@ func agentEditFrom(source []byte, absPath string, opsInput io.Reader) (agentEdit
 	isMX := isMXSource(source, absPath)
 	cleanSource := core.StripMXMarkers(source)
 
+	originalMirror, originalText, err := parseAgentDocument(source, absPath)
+	if err != nil {
+		return agentEdit{}, fmt.Errorf("parsing original document: %w", err)
+	}
+
 	var mxMirror *core.MirrorJSON
 	var derivedToEmbedded map[string]string
 	if isMX {
@@ -429,6 +449,24 @@ func agentEditFrom(source []byte, absPath string, opsInput io.Reader) (agentEdit
 		core.Reconcile(mxMirror, draft.Mirror)
 	}
 
+	workspace := agentWorkspace
+	if workspace == "" {
+		workspace = core.DefaultWorkspaceRoot(absPath)
+	} else if resolved, err := filepath.Abs(workspace); err == nil {
+		workspace = resolved
+	}
+	linkReport, err := core.CheckPostEditLinks(core.PostEditLinkInput{
+		Path:           absPath,
+		OriginalSource: originalText,
+		EditedSource:   draft.Source,
+		OriginalMirror: originalMirror,
+		EditedMirror:   draft.Mirror,
+		WorkspaceRoot:  workspace,
+	})
+	if err != nil {
+		return agentEdit{}, fmt.Errorf("checking links after edit: %w", err)
+	}
+
 	writeSource := draft.Source
 	if isMX {
 		writeSource = core.WriteMX(draft.Source, draft.Mirror)
@@ -443,10 +481,17 @@ func agentEditFrom(source []byte, absPath string, opsInput io.Reader) (agentEdit
 	}
 
 	out := agentEdit{
-		Op:       "edit",
-		Document: agentDocFrom(draft.Mirror),
-		Written:  written,
-		Summary:  draft.Diff.Summary,
+		Op:          "edit",
+		Document:    agentDocFrom(draft.Mirror),
+		Written:     written,
+		Summary:     draft.Diff.Summary,
+		Diagnostics: agentLinkDiagnostics(linkReport),
+		LinkCheck: agentLinkCheck{
+			Broken:       linkReport.Broken,
+			Introduced:   linkReport.Introduced,
+			Resolved:     linkReport.Resolved,
+			FilesScanned: linkReport.FilesScanned,
+		},
 	}
 	if agentEmitSource {
 		// The caller (the dsh plugin) writes these exact bytes through its own
@@ -468,6 +513,23 @@ func agentEditFrom(source []byte, absPath string, opsInput io.Reader) (agentEdit
 		out.Sections = append(out.Sections, agentSectionFrom(&draft.Mirror.Sections[i]))
 	}
 	return out, nil
+}
+
+func agentLinkDiagnostics(report core.PostEditLinkReport) []agentDiagnostic {
+	out := make([]agentDiagnostic, 0, len(report.Diagnostics))
+	for _, d := range report.Diagnostics {
+		out = append(out, agentDiagnostic{
+			ID:                d.ID,
+			Severity:          d.Severity,
+			Code:              d.Code,
+			Message:           d.Message,
+			StartLine:         d.Range.StartLine,
+			Path:              d.Path,
+			Href:              d.Href,
+			RelatedSectionIDs: d.RelatedSectionIDs,
+		})
+	}
+	return out
 }
 
 // buildMxIDMaps aligns the .mx mirror (embedded ids) with the clean-source
@@ -527,6 +589,7 @@ func init() {
 	agentCmd.Flags().StringVar(&agentOp, "op", "", "operation: outline|read|links|diagnostics|edit")
 	agentCmd.Flags().StringVar(&agentPath, "path", "", "target Markdown file")
 	agentCmd.Flags().StringVar(&agentSectionID, "section", "", "section id (--op read)")
+	agentCmd.Flags().StringVar(&agentWorkspace, "workspace", "", "folder to scan for cross-file links after --op edit (default: cwd when the file is inside it, otherwise the file's directory)")
 	agentCmd.Flags().BoolVar(&agentWrite, "write", false, "write the edited draft back to the file (--op edit)")
 	agentCmd.Flags().BoolVar(&agentEmitSource, "emit-source", false, "include the complete edited document in the JSON result (--op edit)")
 	rootCmd.AddCommand(agentCmd)

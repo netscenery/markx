@@ -160,7 +160,7 @@ const TOOLS = [
   {
     name: 'markx_edit',
     description:
-      'Apply structure-aware edits to a Markdown file by section/block id and return a compact summary plus the new outline. Operation types: section.rename, section.move, section.insert, section.delete, section.replace_content, block.insert, block.replace, block.delete — block ids come from markx_read. With write set, the edited document replaces the file (guarded against concurrent modification); the default previews the change without touching the file. Prefer this over raw text edits: you address structure by id and never reproduce surrounding text.',
+      'Apply structure-aware edits to a Markdown file by section/block id and return a compact summary plus the new outline. The result also includes post-edit link and heading-anchor diagnostics (including broken references in nearby Markdown files) so stale links are visible without another round-trip. Operation types: section.rename, section.move, section.insert, section.delete, section.replace_content, block.insert, block.replace, block.delete — block ids come from markx_read. With write set, the edited document replaces the file (guarded against concurrent modification); the default previews the change without touching the file. Prefer this over raw text edits: you address structure by id and never reproduce surrounding text.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -437,7 +437,7 @@ async function toolEdit(args, cwd) {
     before = snapshotTarget(path, cwd)
   }
 
-  const cliArgs = ['--path', path]
+  const cliArgs = ['--path', path, '--workspace', cwd]
   if (write) cliArgs.push('--emit-source')
   const value = await callAgent('edit', cliArgs, JSON.stringify(args.operations), cwd)
 

@@ -27,7 +27,7 @@ by reproducing exact old/new text. `dsh-markx` replaces both with structure:
 | `markx_read` | One section's text + its block ids (or the whole file) | `path`, `section_id?` |
 | `markx_links` | All links with internal/external/broken status | `path` |
 | `markx_diagnostics` | Broken links, hard-coded section numbers, duplicate headings, … | `path` |
-| `markx_edit` | Structure-aware edits by id, returns a diff | `path`, `operations[]`, `write?` |
+| `markx_edit` | Structure-aware edits by id, returns a diff plus post-edit link/anchor diagnostics | `path`, `operations[]`, `write?` |
 
 `markx_edit` operation types:
 

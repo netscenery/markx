@@ -27,7 +27,7 @@ argv subprocess — never a shell — so no quoting exists.
 | `markx_read` | One section's text + its block ids by section id (or whole file, capped). |
 | `markx_links` | Every link with internal / external / broken status. |
 | `markx_diagnostics` | Broken links, hard-coded section numbers, duplicate headings, structural problems. |
-| `markx_edit` | Structure-aware edits by section/block id; `write: true` publishes the change. |
+| `markx_edit` | Structure-aware edits by section/block id; `write: true` publishes the change. The result includes post-edit link and heading-anchor diagnostics. |
 
 ## markx binary resolution
 

@@ -100,6 +100,7 @@ const (
 	DiagUnstableAnchor         = "unstable_anchor"
 	DiagHeadingLevelJump       = "heading_level_jump"
 	DiagLinkLabelOutOfSync     = "link_label_out_of_sync"
+	DiagBrokenCrossFileLink    = "broken_cross_file_link"
 	DiagOrphanFootnote         = "orphan_footnote"
 	DiagUnsupportedMarkdown    = "unsupported_markdown"
 

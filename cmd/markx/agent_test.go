@@ -305,3 +305,129 @@ func TestAgentEditMXPreservesEmbeddedIDs(t *testing.T) {
 		t.Fatalf("existing marker was not preserved:\n%s", out.Source)
 	}
 }
+
+func TestAgentEditReportsBrokenAnchorAfterRename(t *testing.T) {
+	path := writeTempDoc(t, "doc.md", agentSampleDoc)
+	source, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mirror, _, err := parseAgentDocument(source, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sectionID := ""
+	for i := range mirror.Sections {
+		if mirror.Sections[i].Title == "Data Layer" {
+			sectionID = mirror.Sections[i].ID
+		}
+	}
+
+	agentWrite = false
+	agentEmitSource = true
+	agentWorkspace = filepath.Dir(path)
+	t.Cleanup(func() {
+		agentEmitSource = false
+		agentWorkspace = ""
+	})
+
+	ops := `[{"type":"section.rename","section_id":"` + sectionID + `","title":"Storage Layer"}]`
+	out, err := agentEditFrom(source, path, strings.NewReader(ops))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.LinkCheck.Introduced == 0 || out.LinkCheck.Broken == 0 {
+		t.Fatalf("rename should report a broken heading anchor: %+v diagnostics=%+v", out.LinkCheck, out.Diagnostics)
+	}
+	found := false
+	for _, d := range out.Diagnostics {
+		if d.Code == core.DiagBrokenLink && strings.Contains(d.Message, "#data-layer") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("edit result missing the broken #data-layer diagnostic: %+v", out.Diagnostics)
+	}
+}
+
+func TestAgentEditReportsBrokenCrossFileAnchor(t *testing.T) {
+	dir := t.TempDir()
+	designPath := filepath.Join(dir, "design.md")
+	notesPath := filepath.Join(dir, "notes.md")
+	design := []byte("# Design\n\n## Architecture\n\nBody.\n")
+	if err := os.WriteFile(designPath, design, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(notesPath, []byte("# Notes\n\nSee [arch](design.md#architecture).\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mirror, _, err := parseAgentDocument(design, designPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sectionID := ""
+	for i := range mirror.Sections {
+		if mirror.Sections[i].Title == "Architecture" {
+			sectionID = mirror.Sections[i].ID
+		}
+	}
+
+	agentWrite = false
+	agentEmitSource = true
+	agentWorkspace = dir
+	t.Cleanup(func() {
+		agentEmitSource = false
+		agentWorkspace = ""
+	})
+
+	ops := `[{"type":"section.rename","section_id":"` + sectionID + `","title":"System Architecture"}]`
+	out, err := agentEditFrom(design, designPath, strings.NewReader(ops))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, d := range out.Diagnostics {
+		if d.Code == core.DiagBrokenCrossFileLink && strings.Contains(d.Path, "notes.md") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("edit result missing the cross-file diagnostic: %+v check=%+v", out.Diagnostics, out.LinkCheck)
+	}
+}
+
+func TestAgentEditReportsBrokenAnchorAfterDelete(t *testing.T) {
+	doc := "# Design Document\n\nSee the [data layer](#data-layer) for persistence details.\n\n## Data Layer\n\nThe data layer manages storage.\n"
+	path := writeTempDoc(t, "doc.md", doc)
+	source, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mirror, _, err := parseAgentDocument(source, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sectionID := ""
+	for i := range mirror.Sections {
+		if mirror.Sections[i].Title == "Data Layer" {
+			sectionID = mirror.Sections[i].ID
+		}
+	}
+
+	agentWrite = false
+	agentEmitSource = true
+	agentWorkspace = filepath.Dir(path)
+	t.Cleanup(func() {
+		agentEmitSource = false
+		agentWorkspace = ""
+	})
+
+	ops := `[{"type":"section.delete","section_id":"` + sectionID + `"}]`
+	out, err := agentEditFrom(source, path, strings.NewReader(ops))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.LinkCheck.Introduced == 0 {
+		t.Fatalf("delete should report a broken heading anchor: %+v diagnostics=%+v", out.LinkCheck, out.Diagnostics)
+	}
+}
