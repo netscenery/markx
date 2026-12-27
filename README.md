@@ -1,5 +1,7 @@
 # MarkX
 
+[![netscenery/markx MCP server](https://glama.ai/mcp/servers/netscenery/markx/badges/score.svg)](https://glama.ai/mcp/servers/netscenery/markx)
+
 MarkX has two core surfaces on one deterministic engine: Markdown in, a Mirror JSON document model out. AI is optional and is not part of the parser.
 
 ## Desktop editor
