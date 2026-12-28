@@ -1,5 +1,8 @@
 # markx-mcp
 
+[![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-io.github.netscenery%2Fmarkx-0A7B83)](https://registry.modelcontextprotocol.io/)
+[![netscenery/markx MCP server](https://glama.ai/mcp/servers/netscenery/markx/badges/score.svg)](https://glama.ai/mcp/servers/netscenery/markx)
+
 A dependency-free MCP (Model Context Protocol) stdio server that exposes the
 MarkX structured-Markdown tool suite. It is the shared engine behind the
 Codex, Cursor, Grok Build, and Antigravity plugins under `integrations/`.
@@ -71,3 +74,14 @@ node integrations/mcp-server/server.mjs
 ```
 
 Point any MCP client at it, or let a host plugin start it for you.
+
+The same server is published as [`io.github.netscenery/markx`](https://registry.modelcontextprotocol.io/v0.1/servers?search=markx)
+on the Official MCP Registry (version `0.2.0`, status `active`) and listed on
+[Glama](https://glama.ai/mcp/servers/netscenery/markx). The registry package is
+the OCI image `ghcr.io/netscenery/markx-mcp:0.2.0` (`stdio`). Mount the
+directory that holds your Markdown files, because relative tool paths resolve
+against the server working directory:
+
+```sh
+docker run -i --rm -v "$PWD:/work" -w /work ghcr.io/netscenery/markx-mcp:0.2.0
+```
