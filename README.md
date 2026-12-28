@@ -1,5 +1,6 @@
 # MarkX
 
+[![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-io.github.netscenery%2Fmarkx-0A7B83)](https://registry.modelcontextprotocol.io/)
 [![netscenery/markx MCP server](https://glama.ai/mcp/servers/netscenery/markx/badges/score.svg)](https://glama.ai/mcp/servers/netscenery/markx)
 
 MarkX has two core surfaces on one deterministic engine: Markdown in, a Mirror JSON document model out. AI is optional and is not part of the parser.
@@ -33,6 +34,18 @@ Counts use `tiktoken` (`cl100k_base`). The baseline is a numbered whole-file rea
 Editing 1 paragraph in the Kubernetes doc costs 7,440 tokens with MarkX, versus 36,751 for a whole-file rewrite or 20,748 for a whole-file patch. Gains show up on long documents when a task touches a few sections. Files around 20 KB are similar either way.
 
 ## Install
+
+### MCP Registry
+
+MarkX is listed on the [Official MCP Registry](https://registry.modelcontextprotocol.io/) as [`io.github.netscenery/markx`](https://registry.modelcontextprotocol.io/v0.1/servers?search=markx) (version `0.2.0`, status `active`) and on [Glama](https://glama.ai/mcp/servers/netscenery/markx). It is also catalogued on [AskOpenSource](https://askopensource.com/tools/netscenery/markx/).
+
+The registry package is the OCI image `ghcr.io/netscenery/markx-mcp:0.2.0` with `stdio` transport. Mount the directory that holds your Markdown files, because relative tool paths resolve against the server working directory:
+
+```sh
+docker run -i --rm -v "$PWD:/work" -w /work ghcr.io/netscenery/markx-mcp:0.2.0
+```
+
+Point any MCP client at that command.
 
 ### DeepSeek Harness
 
