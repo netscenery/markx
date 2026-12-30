@@ -1,6 +1,6 @@
 {
   "name": "markx-mcp",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "mcpName": "io.github.netscenery/markx",
   "description": "Dependency-free MCP stdio server exposing the MarkX structured Markdown tools (markx_outline, markx_read, markx_links, markx_diagnostics, markx_edit), backed by bundled MarkX Go binaries.",
   "license": "Apache-2.0",
