@@ -35,17 +35,44 @@ Editing 1 paragraph in the Kubernetes doc costs 7,440 tokens with MarkX, versus 
 
 ## Install
 
+### Any MCP client (`npx`)
+
+The npm package `markx-mcp` starts the stdio server and already includes the `markx` binaries for macOS, Linux, and Windows (amd64 and arm64). The target machine needs Node 18+; it does not need Docker, Go, or a repo clone. Relative tool paths resolve against the client's working directory.
+
+```sh
+npx -y markx-mcp
+```
+
+Cursor (`mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "markx": {
+      "command": "npx",
+      "args": ["-y", "markx-mcp"]
+    }
+  }
+}
+```
+
+Codex (ChatGPT):
+
+```sh
+codex mcp add markx -- npx -y markx-mcp
+```
+
+If a bundled binary is missing for the current OS/arch, the server falls back to `markx` on `PATH` or `MARKX_BINARY`.
+
 ### MCP Registry
 
 MarkX is listed on the [Official MCP Registry](https://registry.modelcontextprotocol.io/) as [`io.github.netscenery/markx`](https://registry.modelcontextprotocol.io/v0.1/servers?search=markx) (version `0.2.0`, status `active`) and on [Glama](https://glama.ai/mcp/servers/netscenery/markx). It is also catalogued on [AskOpenSource](https://askopensource.com/tools/netscenery/markx/).
 
-The registry package is the OCI image `ghcr.io/netscenery/markx-mcp:0.2.0` with `stdio` transport. Mount the directory that holds your Markdown files, because relative tool paths resolve against the server working directory:
+The published `0.2.0` registry record currently points at the OCI image `ghcr.io/netscenery/markx-mcp:0.2.0` with `stdio` transport. This repository's `server.json` also lists the npm package `markx-mcp` for the next registry publish. Docker remains an alternative. Mount the directory that holds your Markdown files, because relative tool paths resolve against the server working directory:
 
 ```sh
 docker run -i --rm -v "$PWD:/work" -w /work ghcr.io/netscenery/markx-mcp:0.2.0
 ```
-
-Point any MCP client at that command.
 
 ### DeepSeek Harness
 
@@ -65,6 +92,8 @@ Backup edge: `https://gcore.jsdelivr.net/gh/netscenery/markx@main/integrations/d
 
 ### Cursor
 
+The `npx` snippet above is enough for Cursor's MCP config. To install the plugin (skill + MCP server) instead:
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/netscenery/markx/main/scripts/install-markx.sh | sh
 git clone --depth 1 https://github.com/netscenery/markx.git
@@ -74,7 +103,9 @@ cp -R markx/integrations/cursor ~/.cursor/plugins/local/markx
 
 The script installs a prebuilt `markx` into `~/.local/bin`. Add that directory to `PATH`, then enable MarkX in Cursor's plugins panel and trust it so the MCP server attaches. Windows builds are `markx-windows-amd64.exe` and `markx-windows-arm64.exe` on the [v0.2.0 release](https://github.com/netscenery/markx/releases/tag/v0.2.0). See [`integrations/cursor/README.md`](integrations/cursor/README.md).
 
-### Codex
+### Codex (ChatGPT)
+
+The `codex mcp add markx -- npx -y markx-mcp` command above registers the stdio server. To install the plugin instead:
 
 ```sh
 codex plugin marketplace add /path/to/markx/integrations

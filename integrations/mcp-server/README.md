@@ -32,6 +32,50 @@ argv subprocess — never a shell — so no quoting exists.
 | `markx_diagnostics` | Broken links, hard-coded section numbers, duplicate headings, structural problems. |
 | `markx_edit` | Structure-aware edits by section/block id; `write: true` publishes the change. The result includes post-edit link and heading-anchor diagnostics. |
 
+## Install
+
+Any MCP client can start the server with Node 18+ and no Docker, Go, or repo clone:
+
+```sh
+npx -y markx-mcp
+```
+
+The published package bundles `markx` binaries for macOS arm64/x64, Linux
+x64/arm64, and Windows x64/arm64. Relative tool paths resolve against the
+client's working directory.
+
+Cursor (`mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "markx": {
+      "command": "npx",
+      "args": ["-y", "markx-mcp"]
+    }
+  }
+}
+```
+
+Codex (ChatGPT):
+
+```sh
+codex mcp add markx -- npx -y markx-mcp
+```
+
+Docker remains an alternative. Mount the directory that holds your Markdown
+files, because relative tool paths resolve against the server working directory:
+
+```sh
+docker run -i --rm -v "$PWD:/work" -w /work ghcr.io/netscenery/markx-mcp:0.2.0
+```
+
+The same server is published as [`io.github.netscenery/markx`](https://registry.modelcontextprotocol.io/v0.1/servers?search=markx)
+on the Official MCP Registry (version `0.2.0`, status `active`) and listed on
+[Glama](https://glama.ai/mcp/servers/netscenery/markx). The published `0.2.0`
+record currently points at the OCI image; this repository's `server.json` also
+lists the npm package for the next registry publish.
+
 ## markx binary resolution
 
 The server locates the `markx` engine lazily, in this order:
@@ -44,7 +88,9 @@ The server locates the `markx` engine lazily, in this order:
 Resolution is lazy: a missing binary fails the first tool call with an
 actionable message, not server start.
 
-To populate step 2 for every plugin, run:
+The npm package is packed with `integrations/mcp-server/scripts/pack.mjs`
+(`npm pack` runs it through `prepack`). To populate plugin `server/dist/`
+directories from a checkout, run:
 
 ```sh
 integrations/mcp-server/scripts/build.sh
@@ -70,18 +116,9 @@ The server speaks MCP over stdio (JSON-RPC 2.0, newline-delimited) and runs
 anywhere Node >= 18 runs, with zero npm dependencies:
 
 ```sh
+npx -y markx-mcp
+# or, from a checkout:
 node integrations/mcp-server/server.mjs
 ```
 
 Point any MCP client at it, or let a host plugin start it for you.
-
-The same server is published as [`io.github.netscenery/markx`](https://registry.modelcontextprotocol.io/v0.1/servers?search=markx)
-on the Official MCP Registry (version `0.2.0`, status `active`) and listed on
-[Glama](https://glama.ai/mcp/servers/netscenery/markx). The registry package is
-the OCI image `ghcr.io/netscenery/markx-mcp:0.2.0` (`stdio`). Mount the
-directory that holds your Markdown files, because relative tool paths resolve
-against the server working directory:
-
-```sh
-docker run -i --rm -v "$PWD:/work" -w /work ghcr.io/netscenery/markx-mcp:0.2.0
-```

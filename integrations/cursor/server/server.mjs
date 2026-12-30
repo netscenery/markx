@@ -39,13 +39,13 @@
  */
 
 import { spawn } from 'node:child_process'
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 
 const SERVER_NAME = 'markx-mcp'
-const SERVER_VERSION = '0.1.0'
+const SERVER_VERSION = '0.2.0'
 const PROTOCOL_VERSION = '2025-03-26' // echoed back from the client's initialize
 
 const OUTPUT_MAX_BYTES = 20_000_000
@@ -79,7 +79,17 @@ function resolveBinaryPath() {
   if (os !== undefined && arch !== undefined) {
     const file = `markx-${os}-${arch}${process.platform === 'win32' ? '.exe' : ''}`
     for (const candidate of [join(PACKAGE_DIR, 'dist', file), join(PACKAGE_DIR, file)]) {
-      if (existsSync(candidate)) return candidate
+      if (!existsSync(candidate)) continue
+      // npm pack and some unpackers drop the executable bit on Unix. Restore it
+      // so a bundled binary from `npx markx-mcp` can actually spawn.
+      if (process.platform !== 'win32') {
+        try {
+          chmodSync(candidate, 0o755)
+        } catch {
+          // Read-only install locations still work when the bit is already set.
+        }
+      }
+      return candidate
     }
   }
   return 'markx'
@@ -632,10 +642,21 @@ export async function serve(options = {}) {
   })
 }
 
-// Run when executed directly (the host spawns `node server.mjs`).
-const invokedDirectly =
-  process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-if (invokedDirectly) {
+/**
+ * True when this module is the process entry point. Hosts spawn `node server.mjs`;
+ * `npx markx-mcp` runs the npm bin, which is often a symlink, so compare real paths.
+ */
+function isInvokedDirectly() {
+  if (process.argv[1] === undefined) return false
+  const entry = fileURLToPath(import.meta.url)
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(entry)
+  } catch {
+    return resolve(process.argv[1]) === entry
+  }
+}
+
+if (isInvokedDirectly()) {
   serve().catch((error) => {
     process.stderr.write(`markx-mcp: fatal: ${errorDetail(error)}\n`)
     process.exit(1)
