@@ -27,6 +27,12 @@ index source**. The URL and the step-by-step are in `dsh/README.md`.
 
 ## Shared MCP server
 
+Any MCP client can start the published server with `npx -y markx-mcp` (Node 18+,
+bundled `markx` binaries, no Docker, Go, or clone). Cursor uses `"command": "npx"`
+and `"args": ["-y", "markx-mcp"]`. Codex (ChatGPT): `codex mcp add markx -- npx -y markx-mcp`.
+Docker (`ghcr.io/netscenery/markx-mcp`) remains an alternative. Details:
+[`mcp-server/README.md`](mcp-server/README.md).
+
 `mcp-server/server.mjs` is the single source of truth for the five tools
 (`markx_outline`, `markx_read`, `markx_links`, `markx_diagnostics`,
 `markx_edit`). Each host plugin carries a copy under its `server/` directory;

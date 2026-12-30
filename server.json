@@ -1,1 +1,29 @@
-{"$schema":"https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json","description":"Structured Markdown tools: agents read and edit long docs by section, ~5x fewer tokens.","name":"io.github.netscenery/markx","packages":[{"identifier":"ghcr.io/netscenery/markx-mcp:0.2.0","registryType":"oci","transport":{"type":"stdio"}}],"repository":{"source":"github","url":"https://github.com/netscenery/markx"},"title":"MarkX","version":"0.2.0"}
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "description": "Structured Markdown tools: agents read and edit long docs by section, ~5x fewer tokens.",
+  "name": "io.github.netscenery/markx",
+  "packages": [
+    {
+      "identifier": "markx-mcp",
+      "registryType": "npm",
+      "version": "0.2.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      }
+    },
+    {
+      "identifier": "ghcr.io/netscenery/markx-mcp:0.2.0",
+      "registryType": "oci",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ],
+  "repository": {
+    "source": "github",
+    "url": "https://github.com/netscenery/markx"
+  },
+  "title": "MarkX",
+  "version": "0.2.0"
+}

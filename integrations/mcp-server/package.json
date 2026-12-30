@@ -1,21 +1,44 @@
 {
   "name": "markx-mcp",
-  "version": "0.1.0",
-  "description": "Dependency-free MCP stdio server exposing the MarkX structured Markdown tools (markx_outline, markx_read, markx_links, markx_diagnostics, markx_edit), backed by the MarkX Go CLI (`markx agent`). Shared by the codex, cursor, grok, and antigravity plugins under integrations/.",
+  "version": "0.2.0",
+  "mcpName": "io.github.netscenery/markx",
+  "description": "Dependency-free MCP stdio server exposing the MarkX structured Markdown tools (markx_outline, markx_read, markx_links, markx_diagnostics, markx_edit), backed by bundled MarkX Go binaries.",
+  "license": "Apache-2.0",
+  "author": "netscenery",
+  "homepage": "https://github.com/netscenery/markx/tree/main/integrations/mcp-server#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/netscenery/markx.git",
+    "directory": "integrations/mcp-server"
+  },
+  "bugs": {
+    "url": "https://github.com/netscenery/markx/issues"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "markdown",
+    "markx"
+  ],
   "type": "module",
   "main": "server.mjs",
   "bin": {
     "markx-mcp": "server.mjs"
   },
   "scripts": {
+    "prepack": "node scripts/pack.mjs",
     "test": "node --test server.test.mjs"
   },
   "files": [
     "server.mjs",
     "README.md",
+    "LICENSE",
     "dist/*"
   ],
-  "license": "Apache-2.0",
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=18"
   }
