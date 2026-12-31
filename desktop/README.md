@@ -1,6 +1,6 @@
 # MarkX desktop editor
 
-The desktop editor is a Wails app around the React viewer in `packages/viewer`. Release packages are built on GitHub-hosted runners by [`.github/workflows/release-desktop.yml`](../.github/workflows/release-desktop.yml), the same native-runner approach Swallow uses. The packages are unsigned: they are not Developer ID signed or notarized on macOS, and they are not Authenticode signed on Windows. The first open takes an extra confirmation.
+The desktop editor is a Wails app around the React viewer in `packages/viewer`. Release packages are built on GitHub-hosted runners by [`.github/workflows/release-desktop.yml`](../.github/workflows/release-desktop.yml). The packages are unsigned: they are not Developer ID signed or notarized on macOS, and they are not Authenticode signed on Windows. The first open takes an extra confirmation.
 
 ## Download
 

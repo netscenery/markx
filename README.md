@@ -146,7 +146,7 @@ Download an unsigned desktop package from the [latest release](https://github.co
 - Windows: `MarkX-windows-amd64-installer.exe`
 - Linux: `MarkX-linux-amd64.tar.gz`
 
-These packages are built on GitHub-hosted runners, the same way Swallow publishes its desktop builds. They are not Developer ID signed or notarized. On macOS, right-click the app and choose Open, or allow it in System Settings → Privacy & Security. If macOS says the app is damaged, run `xattr -cr /Applications/MarkX.app`. On Windows, SmartScreen may ask you to confirm with More info → Run anyway. Linux needs GTK 3 and WebKit2GTK 4.1. Details are in [`desktop/README.md`](desktop/README.md).
+These packages are built on GitHub-hosted runners. They are not Developer ID signed or notarized. On macOS, right-click the app and choose Open, or allow it in System Settings → Privacy & Security. If macOS says the app is damaged, run `xattr -cr /Applications/MarkX.app`. On Windows, SmartScreen may ask you to confirm with More info → Run anyway. Linux needs GTK 3 and WebKit2GTK 4.1. Details are in [`desktop/README.md`](desktop/README.md).
 
 To rebuild the packages, push a `v*` tag or run the **Release desktop** workflow.
 
@@ -300,10 +300,6 @@ Install commands are in [Install](#install). DeepSeek Harness can install the pu
 ## Codex, Cursor, Grok Build, and Antigravity Plugins
 
 The same five tools ship as plugins for [Codex](integrations/codex/), [Cursor](integrations/cursor/), [Grok Build](integrations/grok/), and [Antigravity](integrations/antigravity/) under `integrations/`. All four share one dependency-free MCP stdio server (`integrations/mcp-server/`) that spawns `markx agent`, so the tool surface stays identical across hosts. Each plugin bundles the server, a skill or rule that tells the host when to use the tools, and a marketplace index where the host supports one. See [`integrations/README.md`](integrations/README.md) for the install matrix and per-host instructions.
-
-## Swallow Integration
-
-Swallow is a separate knowledge workspace. It can embed MarkX core for single-file Markdown parsing and structured preview, and it keeps its own multi-document graph.
 
 ## License
 
