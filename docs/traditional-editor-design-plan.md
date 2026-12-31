@@ -2,9 +2,9 @@
 
 ## Purpose
 
-This document defines the design direction and development plan for MarkX's non-AI editor layer.
+This document defines the design direction and development plan for MarkX's editor layer.
 
-The goal is to make MarkX a competitive traditional Markdown editor before adding paid AI capabilities. AI should strengthen review, synchronization, and structured editing workflows later, but the base editor must already feel reliable, fast, and pleasant without AI.
+The goal is to make MarkX a competitive traditional Markdown editor. The editor must feel reliable, fast, and pleasant, with clean rendering and deterministic structure.
 
 ## Product Position
 
@@ -18,7 +18,7 @@ It should feel like a familiar Markdown editor to the user, while maintaining a 
 - Source Markdown remains portable.
 - Advanced structure is exposed only when it helps the user navigate, link, review, or export.
 
-MarkX should not become a multi-document knowledge workspace. Swallow owns graph, heatmap, vault, and cross-document knowledge workflows. MarkX owns the single-document editing experience and the deterministic document engine that Swallow can reuse.
+MarkX should not become a multi-document knowledge workspace. MarkX owns the single-document editing experience and the deterministic document engine used by the viewer, CLI, and MCP tools.
 
 ## Design Principles
 
@@ -40,15 +40,15 @@ MarkX should not become a multi-document knowledge workspace. Swallow owns graph
    - Outline, links, diagnostics, heading numbers, and reference displays should update from the in-memory document, not only after saving.
    - Save is persistence, not the trigger for understanding the document.
 
-5. **Deterministic before AI**
-   - Internal links, anchors, heading numbers, broken links, and structural diagnostics should work without AI.
-   - AI features later consume the same stable document model rather than replacing it.
+5. **Deterministic structure**
+   - Internal links, anchors, heading numbers, broken links, and structural diagnostics should work from the stable document model.
+   - The parser and Mirror remain the authority for document structure.
 
 ## Current Gaps
 
 Implementation status (2026-12-15): phases 1 through 6 are implemented on `main`. The rendered editor is Tiptap. Markdown stays the saved source. The Go parser and Mirror remain the structural authority. Browser tests run against the Go server and do not launch the Wails window.
 
-Still open: toolbar state for the current selection, a clearer distinction among edit, source, preview, and dirty states, fuller menus and shortcuts, and a more stable narrow layout. PDF export opens the system print dialog instead of writing a `.pdf` file. Drag-and-drop section moves, outline collapse, duplicate-section, and range-level comments are not implemented. AI review has not started.
+Still open: toolbar state for the current selection, a clearer distinction among edit, source, preview, and dirty states, fuller menus and shortcuts, and a more stable narrow layout. PDF export opens the system print dialog instead of writing a `.pdf` file. Drag-and-drop section moves, outline collapse, duplicate-section, and range-level comments are not implemented.
 
 ### Editing Kernel
 
@@ -305,7 +305,7 @@ Broken links:
 Changed targets:
 
 - If a linked target's title or number changed, update label display automatically.
-- If target content changed, show a non-AI warning first.
+- If target content changed, show a deterministic warning first.
 - Do not silently rewrite surrounding prose.
 
 ### 5. Heading Numbering
@@ -511,24 +511,23 @@ Acceptance criteria:
 
 ### Phase 6: Deterministic Review Tools
 
-Goal: create the non-AI foundation for later AI review.
+Goal: give the editor deterministic review tools.
 
 Status: complete. Comments attach to sections.
 
 Deliverables:
 
 - Diagnostics panel with fixes.
-- Non-AI comments or annotations.
+- Local comments or annotations.
 - Impact preview for section moves and deletes.
 - Reference target change detection.
 - Document quality report.
 
 Acceptance criteria:
 
-- User can inspect and fix structural issues without AI.
+- User can inspect and fix structural issues from deterministic diagnostics.
 - MarkX can warn when referenced target content changed.
 - Comments and diagnostics are anchored to stable document locations.
-- These mechanisms can later be reused by AI review.
 
 ## Suggested Implementation Order
 
@@ -619,12 +618,12 @@ Mitigation:
 
 ### Product Scope Risk
 
-MarkX could drift toward becoming Swallow.
+MarkX could drift toward becoming a multi-document knowledge workspace.
 
 Mitigation:
 
 - Keep MarkX single-document-first.
-- Allow cross-document data APIs later, but keep multi-document product surfaces in Swallow.
+- Allow cross-document data APIs later, but keep vault, graph, and heatmap product surfaces out of MarkX.
 
 ## Open Decisions
 
@@ -638,11 +637,11 @@ Mitigation:
 4. Tiptap state is transient editing state and must not become a second persisted source of truth.
 5. MarkX-owned deterministic features must not depend on Tiptap Pro or Cloud services.
 6. Heading-number materialization is an export. Ordinary save keeps the source clean.
-7. Non-AI section comments shipped before AI review.
+7. Section comments are local and deterministic.
 8. Numbering did not wait on `.mx`. The engine reads and edits `.mx`; the editor's working files stay Markdown.
 
 ## Near-Term Recommendation
 
 The editing kernel, live Mirror sync, links, numbering, file workflow, and deterministic review tools are in place.
 
-The remaining editor work is polish: selection-aware toolbar state, clearer mode and dirty-state presentation, fuller menus and shortcuts, and a more stable narrow layout. A directly written PDF file is still separate from the print dialog. AI review can reuse the diagnostics, comments, impact preview, and quality report, and has not started.
+The remaining editor work is polish: selection-aware toolbar state, clearer mode and dirty-state presentation, fuller menus and shortcuts, and a more stable narrow layout. A directly written PDF file is still separate from the print dialog.

@@ -1,6 +1,6 @@
 name: Release desktop
 
-# Desktop (Wails) packages. Same native-runner approach as Swallow:
+# Desktop (Wails) packages.
 # Wails cannot cross-compile a CGO/WebKit binary, so each platform builds on
 # its own GitHub-hosted runner. Packages are unsigned (no Apple Developer ID,
 # no Windows Authenticode). Tag `v*` attaches the packages to the same GitHub

@@ -4,7 +4,7 @@
   "engine_version": "0.1.0",
   "document": {
     "id": "doc_x2v44o23eerx2ojcdgvk",
-    "path": "/Users/llly/code/markx/examples/design.md",
+    "path": "examples/design.md",
     "title": "Design Document",
     "content_hash": "sha256:3a6f816e828f8262c1a1ca46b2310c131f320f2e0c598ec705d6493f60b958be",
     "size": 803,
@@ -15,7 +15,7 @@
     {
       "id": "sec_lww5brr7qiiz2xrb3zp4",
       "fingerprint": "ac95756d0a09d0b6",
-      "file": "/Users/llly/code/markx/examples/design.md",
+      "file": "examples/design.md",
       "level": 1,
       "number": "1",
       "title": "Design Document",
@@ -48,7 +48,7 @@
     {
       "id": "sec_iuy6ha44kra6yn4f343j",
       "fingerprint": "75862d4966f3f4f2",
-      "file": "/Users/llly/code/markx/examples/design.md",
+      "file": "examples/design.md",
       "level": 2,
       "number": "1.1",
       "title": "Architecture",
@@ -82,7 +82,7 @@
     {
       "id": "sec_lmtyregbxsdizj2ipwo7",
       "fingerprint": "807a8e80dbf9df46",
-      "file": "/Users/llly/code/markx/examples/design.md",
+      "file": "examples/design.md",
       "level": 3,
       "number": "1.1.1",
       "title": "API Layer",
@@ -113,7 +113,7 @@
     {
       "id": "sec_vq7fvrucmgrp3234mztu",
       "fingerprint": "265569fb1cdf1b48",
-      "file": "/Users/llly/code/markx/examples/design.md",
+      "file": "examples/design.md",
       "level": 3,
       "number": "1.1.2",
       "title": "Data Layer",
@@ -144,7 +144,7 @@
     {
       "id": "sec_p23tonqmlh5svpbeufon",
       "fingerprint": "87874e2ef545132a",
-      "file": "/Users/llly/code/markx/examples/design.md",
+      "file": "examples/design.md",
       "level": 2,
       "number": "1.2",
       "title": "Implementation",
@@ -178,7 +178,7 @@
     {
       "id": "sec_bb7gxwecfazxqhsnv4oh",
       "fingerprint": "e98f213455bd4ca0",
-      "file": "/Users/llly/code/markx/examples/design.md",
+      "file": "examples/design.md",
       "level": 3,
       "number": "1.2.1",
       "title": "Phase 1",
@@ -209,7 +209,7 @@
     {
       "id": "sec_4wf6tzgu7aw3himrltgl",
       "fingerprint": "a207a496c8ca097f",
-      "file": "/Users/llly/code/markx/examples/design.md",
+      "file": "examples/design.md",
       "level": 3,
       "number": "1.2.2",
       "title": "Phase 1",
@@ -240,7 +240,7 @@
     {
       "id": "sec_dub5wmy4nx6l4kjc3bsz",
       "fingerprint": "7b41e4090553b064",
-      "file": "/Users/llly/code/markx/examples/design.md",
+      "file": "examples/design.md",
       "level": 2,
       "number": "1.3",
       "title": "References",
@@ -719,7 +719,7 @@
       "target": {
         "kind": "section",
         "section_id": "sec_vq7fvrucmgrp3234mztu",
-        "path": "/Users/llly/code/markx/examples/design.md"
+        "path": "examples/design.md"
       },
       "kind": "markdown_link",
       "status": "active"
@@ -741,7 +741,7 @@
       "target": {
         "kind": "section",
         "section_id": "sec_iuy6ha44kra6yn4f343j",
-        "path": "/Users/llly/code/markx/examples/design.md"
+        "path": "examples/design.md"
       },
       "kind": "markdown_link",
       "status": "active"
