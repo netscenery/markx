@@ -8,6 +8,7 @@ import { DocumentInfo } from './components/DocumentInfo';
 import { LinkPanel } from './components/LinkPanel';
 import { ImpactPanel } from './components/ImpactPanel';
 import { QualityPanel } from './components/QualityPanel';
+import { ChangePanel } from './components/ChangePanel';
 import { DocumentWorkspace } from './components/DocumentWorkspace';
 import { RecentFiles } from './components/RecentFiles';
 import { CommandPalette } from './components/CommandPalette';
@@ -110,6 +111,7 @@ function EditorShell({ children, error, loading, mirror }: { children: ReactNode
             <div className="border-t border-zinc-200 dark:border-zinc-800">
               <OutlinePanel />
             </div>
+            <ChangePanel />
             <div className="border-t border-zinc-200 dark:border-zinc-800">
               <ImpactPanel />
             </div>

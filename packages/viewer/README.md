@@ -35,6 +35,9 @@ go run ./cmd/markx serve --root /path/to/docs /path/to/docs/design.md
 - Renders Markdown content using Mirror JSON section ranges.
 - Shows document metadata, outline, diagnostics, and explicit links.
 - Highlights the active section while scrolling.
+- Collapses and expands nested outline headings, and jumps to a section from the outline.
+- Shows a section-level change list when the open document is reloaded from disk.
+- Reloads the desktop document when an external tool writes the file, keeping the current section in view and leaving unsaved local edits untouched until you choose to reload.
 - Supports `.mx` input by rendering clean Markdown with MarkX ID markers stripped.
 
 ## Editor Features

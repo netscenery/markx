@@ -22,6 +22,8 @@ vi.mock('./api', () => ({
   openNativeFileDialog: vi.fn(async () => ''),
   parseFile: vi.fn(),
   applyEdits: vi.fn(),
+  watchFile: vi.fn(),
+  stopWatch: vi.fn(),
 }));
 
 afterEach(() => {

@@ -33,3 +33,11 @@ export function SaveMarkdown(arg1, arg2) {
 export function SetRecentFiles(arg1) {
   return window['go']['main']['App']['SetRecentFiles'](arg1);
 }
+
+export function StopWatch() {
+  return window['go']['main']['App']['StopWatch']();
+}
+
+export function WatchFile(arg1) {
+  return window['go']['main']['App']['WatchFile'](arg1);
+}

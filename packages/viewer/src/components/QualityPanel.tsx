@@ -1,5 +1,6 @@
 import { useMirror } from '../context';
 import { qualityReport, targetChangeMessage } from '../editor/review';
+import { requestSectionJump } from '../editor/scroll';
 
 export function QualityPanel() {
   const { mirror, comments, sectionHashes, setActiveSectionId } = useMirror();
@@ -14,10 +15,7 @@ export function QualityPanel() {
 
   function show(sectionId: string) {
     setActiveSectionId(sectionId);
-    document.getElementById(`section-${sectionId}`)?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'start',
-    });
+    requestSectionJump(sectionId);
   }
 
   return (

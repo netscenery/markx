@@ -1,6 +1,16 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import type { DiffResult, EditOperation, MirrorJSON, Section } from './types';
-import { getServerInfo, parseFile, parseContent, applyEdits as applyEditsAPI, saveMarkdown, type ServerInfo } from './api';
+import { getServerInfo, parseFile, parseContent, applyEdits as applyEditsAPI, saveMarkdown, watchFile, stopWatch, type ServerInfo } from './api';
+import { detectSectionChanges, type SectionChange } from './editor/changes';
+import {
+  appliedReloadState,
+  decideReload,
+  idleReloadState,
+  missingReloadState,
+  pendingReloadState,
+  shouldWatchPath,
+  type ExternalReloadState,
+} from './editor/reload';
 import {
   readHeadingNumbering,
   replaceDocumentBody,
@@ -61,6 +71,14 @@ interface MirrorContextValue {
   isNewDocument: boolean;
   defaultEditMode: boolean;
   lastDiff: DiffResult | null;
+  sectionChanges: SectionChange[];
+  dismissSectionChanges: () => void;
+  externalReload: ExternalReloadState;
+  reloadGeneration: number;
+  reloadFromDisk: () => Promise<void>;
+  acceptExternalReload: () => Promise<void>;
+  keepLocalEdits: () => void;
+  handleExternalFileEvent: (path: string, missing?: boolean) => Promise<void>;
   activeSectionId: string | null;
   setActiveSectionId: (id: string | null) => void;
   comments: SectionComment[];
@@ -101,6 +119,9 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
   const [isNewDocument, setIsNewDocument] = useState(false);
   const [defaultEditMode, setDefaultEditMode] = useState(false);
   const [lastDiff, setLastDiff] = useState<DiffResult | null>(null);
+  const [sectionChanges, setSectionChanges] = useState<SectionChange[]>([]);
+  const [externalReload, setExternalReload] = useState<ExternalReloadState>(idleReloadState);
+  const [reloadGeneration, setReloadGeneration] = useState(0);
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
   const parseRequestRef = useRef(0);
   const [documentSession, setDocumentSession] = useState(0);
@@ -200,6 +221,8 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     setFilePath(nextPath);
     setActiveSectionId(null);
     setLastDiff(null);
+    setSectionChanges([]);
+    setExternalReload(idleReloadState());
     setDirty(false);
     setIsNewDocument(!path);
     setDefaultEditMode(settingsRef.current.openInEditMode);
@@ -245,6 +268,8 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
       setFilePath(null);
       setActiveSectionId(result.mirror.sections[0]?.id ?? null);
       setLastDiff(null);
+      setSectionChanges([]);
+      setExternalReload(idleReloadState());
       setDirty(true);
       setIsNewDocument(true);
       setDefaultEditMode(true);
@@ -392,6 +417,8 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
       setFilePath(result.path);
       filePathRef.current = result.path;
       setSectionHashes(sectionContentHashes(parsed.mirror.sections));
+      setSectionChanges([]);
+      setExternalReload(idleReloadState());
       setRecoveryOffer(null);
       setDirty(draftRef.current !== parsed.markdown);
       setIsNewDocument(false);
@@ -461,6 +488,88 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     writeComments(key, rebound);
   }, [mirror, filePath]);
 
+  const applyExternalDocument = useCallback((result: { mirror: MirrorJSON; markdown: string }, path: string) => {
+    const previous = mirrorRef.current;
+    ++parseRequestRef.current;
+    if (previous) reconcileMirrorSections(previous, result.mirror);
+    const changes = previous
+      ? detectSectionChanges(previous.sections, result.mirror.sections)
+      : [];
+    draftRef.current = result.markdown;
+    savedRef.current = result.markdown;
+    baselineRef.current = result.markdown;
+    filePathRef.current = path;
+    sectionIdsRef.current = undefined;
+    mirrorRef.current = result.mirror;
+    setMirror(result.mirror);
+    setSectionHashes(sectionContentHashes(result.mirror.sections));
+    setMarkdown(result.markdown);
+    setShowHeadingNumbers(readHeadingNumbering(result.markdown));
+    setFilePath(path);
+    setLastDiff(null);
+    setSectionChanges(changes);
+    setExternalReload(appliedReloadState(path));
+    setReloadGeneration((value) => value + 1);
+    setDirty(false);
+    setIsNewDocument(false);
+    setError(null);
+    setRecoveryOffer(null);
+  }, []);
+
+  const handleExternalFileEvent = useCallback(async (path: string, missing = false) => {
+    if (!path || path !== filePathRef.current) return;
+    if (missing) {
+      setExternalReload(missingReloadState(path));
+      return;
+    }
+    try {
+      const result = await parseFile(path);
+      const decision = decideReload({
+        dirty: draftRef.current !== (savedRef.current ?? baselineRef.current),
+        incoming: result.markdown,
+        saved: savedRef.current,
+        draft: draftRef.current,
+      });
+      if (decision === 'ignore') return;
+      if (decision === 'prompt') {
+        setExternalReload(pendingReloadState(path, result.markdown));
+        return;
+      }
+      applyExternalDocument(result, path);
+    } catch {
+      setExternalReload(missingReloadState(path));
+    }
+  }, [applyExternalDocument]);
+
+  const reloadFromDisk = useCallback(async () => {
+    const path = filePathRef.current;
+    if (!path) return;
+    await handleExternalFileEvent(path, false);
+  }, [handleExternalFileEvent]);
+
+  const acceptExternalReload = useCallback(async () => {
+    const path = filePathRef.current;
+    const incoming = externalReload.incoming;
+    if (!path) return;
+    if (incoming !== null) {
+      const result = await parseContent(incoming, path);
+      applyExternalDocument(result, path);
+      return;
+    }
+    await handleExternalFileEvent(path, false);
+  }, [applyExternalDocument, externalReload.incoming, handleExternalFileEvent]);
+
+  const keepLocalEdits = useCallback(() => {
+    setExternalReload(idleReloadState());
+  }, []);
+
+  const dismissSectionChanges = useCallback(() => {
+    setSectionChanges([]);
+    setExternalReload((current) =>
+      current.status === 'applied' ? idleReloadState() : current,
+    );
+  }, []);
+
   const restoreRecovery = useCallback(async (key: string) => {
     const snap = readRecovery(key);
     if (!snap) return;
@@ -511,9 +620,38 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     });
   }, [openFile]);
 
+  useEffect(() => {
+    if (!shouldWatchPath(filePath, serverMode)) {
+      void stopWatch();
+      return;
+    }
+    void watchFile(filePath!);
+    return () => {
+      void stopWatch();
+    };
+  }, [filePath, serverMode]);
+
+  useEffect(() => {
+    const runtime = window.runtime;
+    if (!runtime) return;
+    const offChanged = runtime.EventsOn('markx:file-changed', (...data: unknown[]) => {
+      const path = typeof data[0] === 'string' ? data[0] : filePathRef.current;
+      if (path) void handleExternalFileEvent(path, false);
+    });
+    const offMissing = runtime.EventsOn('markx:file-missing', (...data: unknown[]) => {
+      const path = typeof data[0] === 'string' ? data[0] : filePathRef.current;
+      if (path) void handleExternalFileEvent(path, true);
+    });
+    return () => {
+      offChanged();
+      offMissing();
+    };
+  }, [handleExternalFileEvent]);
+
   return (
     <MirrorContext.Provider value={{
       mirror, markdown, documentSession, showHeadingNumbers, setShowHeadingNumbers: setHeadingNumbering, setDraft, setEditorBody, exportNumberedDocument, filePath, recentFiles, recoveryOffer, recoverySnapshots, restoreRecovery, discardRecovery, serverMode, loading, error, dirty, isNewDocument, defaultEditMode, lastDiff,
+      sectionChanges, dismissSectionChanges, externalReload, reloadGeneration, reloadFromDisk, acceptExternalReload, keepLocalEdits, handleExternalFileEvent,
       activeSectionId, setActiveSectionId, comments, addComment, deleteComment, sectionHashes, workspaceSettings, setWorkspaceSettings, loadMirror, newDocument, openFile, openFileContent, updateMarkdownContent, applyEditOperations, saveCurrentDocument,
     }}>
       {children}

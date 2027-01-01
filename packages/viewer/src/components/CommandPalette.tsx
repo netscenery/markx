@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMirror } from '../context';
+import { requestSectionJump } from '../editor/scroll';
 import { openNativeFileDialog } from '../api';
 import { filterCommands, runWorkspaceCommand, type PaletteCommand } from '../editor/palette';
 import { recentFileLabel } from '../editor/recent';
@@ -67,10 +68,7 @@ export function CommandPalette() {
     onNumbers: () => setShowHeadingNumbers(!showHeadingNumbers),
     onSection: (section) => {
       setActiveSectionId(section.id);
-      document.getElementById(`section-${section.id}`)?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start',
-      });
+      requestSectionJump(section.id);
     },
     onComment: (section) => {
       setActiveSectionId(section.id);

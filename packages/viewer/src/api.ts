@@ -34,6 +34,8 @@ declare global {
           SaveMarkdown: (path: string, content: string) => Promise<SaveResult>;
           SaveExport: (path: string, content: string, defaultFilename: string) => Promise<SaveResult>;
           SetRecentFiles: (paths: string[]) => Promise<void>;
+          WatchFile: (path: string) => Promise<void>;
+          StopWatch: () => Promise<void>;
         };
       };
     };
@@ -165,6 +167,16 @@ async function postSave(path: string, content: string): Promise<SaveResult> {
     throw new Error(err || `Failed to save: ${res.status}`);
   }
   return await res.json();
+}
+
+export async function watchFile(path: string): Promise<void> {
+  if (!isWails() || !path) return;
+  await window.go!.main.App.WatchFile(path);
+}
+
+export async function stopWatch(): Promise<void> {
+  if (!isWails()) return;
+  await window.go!.main.App.StopWatch();
 }
 
 export async function openNativeFileDialog(): Promise<string> {

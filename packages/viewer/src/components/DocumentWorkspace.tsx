@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Eye, Code, Save } from 'lucide-react';
 import { saveTextFile } from '../api';
 import { useMirror } from '../context';
@@ -20,7 +20,17 @@ import {
 import { CommentMargin } from './CommentMargin';
 import { TiptapEditor, type EditorFindHandle } from './TiptapEditor';
 import { RecoveryChoices } from './RecoveryChoices';
+import { ReloadBanner } from './ReloadBanner';
 import { recoveryKey, type RecoverySnapshot } from '../editor/recovery';
+import {
+  activeSectionFromRoot,
+  activeSectionFromSource,
+  captureView,
+  jumpToSection,
+  restoreView,
+  scrollSourceToLine,
+  type ViewAnchor,
+} from '../editor/scroll';
 
 export function DocumentWorkspace() {
   const {
@@ -39,6 +49,8 @@ export function DocumentWorkspace() {
     recoveryOffer,
     setShowHeadingNumbers,
     setActiveSectionId,
+    reloadGeneration,
+    sectionChanges,
   } = useMirror();
   const [editing, setEditing] = useState(defaultEditMode);
   const [surface, setSurface] = useState<'rendered' | 'source'>('rendered');
@@ -58,6 +70,8 @@ export function DocumentWorkspace() {
   const findRef = useRef<HTMLInputElement>(null);
   const replaceRef = useRef<HTMLInputElement>(null);
   const sourceSeen = useRef<number | null>(null);
+  const viewRef = useRef<ViewAnchor | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
 
   function documentHtml() {
     const type = DOCUMENT_TEXT[workspaceSettings.documentTextSize];
@@ -272,8 +286,79 @@ export function DocumentWorkspace() {
 
   const title = mirror?.document.title || 'Untitled';
 
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const track = () => {
+      if (surface === 'source' && sourceRef.current && mirror) {
+        const next = activeSectionFromSource(
+          mirror.sections,
+          sourceRef.current.scrollTop,
+        );
+        if (next) setActiveSectionId(next);
+        return;
+      }
+      const next = activeSectionFromRoot(
+        stage,
+        0,
+        stage.getBoundingClientRect().top,
+      );
+      if (next) setActiveSectionId(next);
+      viewRef.current = captureView(stage, next);
+    };
+    track();
+    stage.addEventListener('scroll', track, { passive: true });
+    const source = sourceRef.current;
+    source?.addEventListener('scroll', track, { passive: true });
+    return () => {
+      stage.removeEventListener('scroll', track);
+      source?.removeEventListener('scroll', track);
+    };
+  }, [surface, markdown, mirror, setActiveSectionId]);
+
+  useEffect(() => {
+    const jump = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail;
+      if (!id) return;
+      setActiveSectionId(id);
+      if (surface === 'source' && sourceRef.current && mirror) {
+        const section = mirror.sections.find((item) => item.id === id);
+        if (section) scrollSourceToLine(sourceRef.current, section.heading_range.start_line);
+        return;
+      }
+      jumpToSection(id);
+    };
+    window.addEventListener('markx:jump-section', jump);
+    return () => window.removeEventListener('markx:jump-section', jump);
+  }, [mirror, setActiveSectionId, surface]);
+
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const anchor = viewRef.current;
+    if (!stage || !anchor || reloadGeneration === 0) return;
+    restoreView(stage, anchor);
+    if (anchor.sectionId) setActiveSectionId(anchor.sectionId);
+  }, [reloadGeneration, markdown, setActiveSectionId]);
+
+  useEffect(() => {
+    const changed = new Set(
+      sectionChanges
+        .filter((change) => change.status !== 'removed')
+        .map((change) => change.id),
+    );
+    document.querySelectorAll<HTMLElement>('[id^="section-"]').forEach((heading) => {
+      const id = heading.id.slice('section-'.length);
+      heading.classList.toggle('markx-section-changed', changed.has(id));
+    });
+  }, [sectionChanges, markdown, surface]);
+
   return (
-    <div className="markx-workspace">
+    <div
+      className="markx-workspace"
+      data-mode={editing ? 'editing' : 'reading'}
+      data-surface={surface}
+      data-dirty={dirty ? 'true' : 'false'}
+    >
       <header className="markx-ribbon">
         <div className="markx-ribbon-title">
           <span>{title}</span>
@@ -379,6 +464,7 @@ export function DocumentWorkspace() {
             {message}
           </p>
         )}
+        <ReloadBanner />
         {recoveryOffer?.key === recoveryKey(filePath) && (
           <div className="mt-3">
             <RecoveryChoices
@@ -467,7 +553,7 @@ export function DocumentWorkspace() {
           </div>
         )}
       </header>
-      <div className="markx-stage">
+      <div ref={stageRef} className="markx-stage">
       <div ref={pageRef} className="markx-page">
       <div className="min-w-0 flex-1">
       <TiptapEditor
