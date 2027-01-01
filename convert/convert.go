@@ -1,9 +1,8 @@
-// Package convert exports Markdown and .mx documents to .pdf and .docx.
+// Package convert exports Markdown and .mx documents to .pdf and .docx, and
+// imports .docx documents back to clean structured Markdown or .mx.
 //
-// The default backend is a built-in, offline, pure-Go writer. Pandoc is an
-// optional external backend when it is installed on PATH. Import of .docx is
-// intentionally out of scope; the package boundary is the conversion entry
-// point so a later importer can share document loading and diagnostics.
+// The default backend is a built-in, offline, pure-Go writer and reader.
+// Pandoc is an optional external backend when it is installed on PATH.
 package convert
 
 import (

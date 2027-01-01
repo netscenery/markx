@@ -25,7 +25,10 @@ vi.mock('./api', () => ({
   watchFile: vi.fn(),
   stopWatch: vi.fn(),
   detectExportBackends: vi.fn(async () => ({ builtin: true, pandoc: false })),
+  detectImportBackends: vi.fn(async () => ({ builtin: true, pandoc: false })),
   exportDocument: vi.fn(async () => ({ path: '/tmp/export.pdf', format: 'pdf', backend: 'builtin', diagnostics: [] })),
+  openNativeDocxDialog: vi.fn(async () => ''),
+  importDocument: vi.fn(),
 }));
 
 afterEach(() => {

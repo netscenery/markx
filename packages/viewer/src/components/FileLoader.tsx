@@ -4,9 +4,10 @@ import { openNativeFileDialog } from '../api';
 import type { MirrorJSON } from '../types';
 import { RecentFiles } from './RecentFiles';
 import { RecoveryChoices } from './RecoveryChoices';
+import { ImportDocxControls } from './ImportDocxControls';
 
 export function FileLoader() {
-  const { loadMirror, newDocument, openFile, openFileContent, serverMode, loading, error: ctxError, recoverySnapshots } = useMirror();
+  const { loadMirror, newDocument, openFile, openFileContent, serverMode, loading, error: ctxError, recoverySnapshots, importNotice } = useMirror();
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const filePickerRef = useRef<HTMLInputElement>(null);
@@ -167,6 +168,7 @@ export function FileLoader() {
           >
             Open File...
           </button>
+          <ImportDocxControls />
         </div>
       ) : serverMode === 'server' ? (
         <div className="flex flex-col items-center gap-4 w-full max-w-md">
@@ -218,6 +220,7 @@ export function FileLoader() {
               Go
             </button>
           </div>
+          <ImportDocxControls />
         </div>
       ) : !pendingMirror ? (
         <div className="flex gap-3">
@@ -265,15 +268,19 @@ export function FileLoader() {
       <RecoveryChoices items={recoverySnapshots} />
       <RecentFiles />
 
+      {importNotice && (
+        <p role="status" className="text-sm text-zinc-600 dark:text-zinc-300">{importNotice}</p>
+      )}
+
       {displayError && (
         <p className="text-sm text-red-600 dark:text-red-400">{displayError}</p>
       )}
 
       <p className="text-xs text-zinc-400 dark:text-zinc-500">
         {serverMode === 'desktop'
-          ? 'Supports .md and .mx files'
+          ? 'Supports .md, .mx, and .docx import'
           : serverMode === 'server'
-            ? 'Supports .md and .mx files — drag & drop also works'
+            ? 'Supports .md, .mx, and .docx import — drag & drop also works'
             : 'Tip: drop both .json and .md files together for one-step loading'}
       </p>
     </div>

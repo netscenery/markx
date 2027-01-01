@@ -10,8 +10,20 @@ export function DetectExportBackends() {
   return window['go']['main']['App']['DetectExportBackends']();
 }
 
+export function DetectImportBackends() {
+  return window['go']['main']['App']['DetectImportBackends']();
+}
+
 export function ExportDocument(arg1) {
   return window['go']['main']['App']['ExportDocument'](arg1);
+}
+
+export function ImportDocument(arg1) {
+  return window['go']['main']['App']['ImportDocument'](arg1);
+}
+
+export function ImportDocxDialog() {
+  return window['go']['main']['App']['ImportDocxDialog']();
 }
 
 export function OpenFileDialog() {

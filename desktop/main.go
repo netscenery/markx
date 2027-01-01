@@ -52,6 +52,9 @@ func appMenu(app *App) *menu.Menu {
 	fileMenu.AddText("Open...", keys.CmdOrCtrl("o"), func(_ *menu.CallbackData) {
 		emitMenuEvent(app, "markx:open-document")
 	})
+	fileMenu.AddText("Import Word (.docx)...", nil, func(_ *menu.CallbackData) {
+		emitMenuEvent(app, "markx:import-docx")
+	})
 	recent := fileMenu.AddSubmenu("Open Recent")
 	if len(app.recent) == 0 {
 		empty := recent.AddText("No Recent Files", nil, nil)

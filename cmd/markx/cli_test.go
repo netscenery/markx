@@ -267,7 +267,7 @@ func TestRootHelpListsTopLevelAliases(t *testing.T) {
 	if err != nil {
 		t.Fatalf("markx --help failed: %v\nstderr: %s", err, stderr)
 	}
-	for _, name := range []string{"outline", "read", "links", "diagnostics", "edit", "agent"} {
+	for _, name := range []string{"outline", "read", "links", "diagnostics", "edit", "agent", "import"} {
 		if !strings.Contains(out, name) {
 			t.Fatalf("markx --help missing %s:\n%s", name, out)
 		}

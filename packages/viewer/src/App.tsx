@@ -60,10 +60,15 @@ function EditorLayout() {
       .catch(() => {});
   }
 
+  function importDocument() {
+    window.dispatchEvent(new Event('markx:import-docx'));
+  }
+
   useDesktopMenuEvents(
     () => { void newDocument(); },
     openDocument,
     (path) => { void openFile(path); },
+    importDocument,
   );
 
   useEffect(() => {
@@ -155,6 +160,7 @@ function useDesktopMenuEvents(
   onNewDocument: () => void,
   onOpenDocument: () => void,
   onOpenRecent: (path: string) => void,
+  onImportDocx: () => void,
 ) {
   useEffect(() => {
     const runtime = window.runtime;
@@ -165,12 +171,14 @@ function useDesktopMenuEvents(
       const path = data[0];
       if (typeof path === 'string' && path) onOpenRecent(path);
     });
+    const offImport = runtime.EventsOn('markx:import-docx', onImportDocx);
     return () => {
       offNewDocument();
       offOpenDocument();
       offOpenRecent();
+      offImport();
     };
-  }, [onNewDocument, onOpenDocument, onOpenRecent]);
+  }, [onNewDocument, onOpenDocument, onOpenRecent, onImportDocx]);
 }
 
 export default function App() {

@@ -789,6 +789,82 @@ export namespace main {
 	        this.pandoc_path = source["pandoc_path"];
 	    }
 	}
+	export class ImportRequest {
+	    path: string;
+	    format: string;
+	    backend: string;
+	    out_path: string;
+
+	    static createFrom(source: any = {}) {
+	        return new ImportRequest(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.format = source["format"];
+	        this.backend = source["backend"];
+	        this.out_path = source["out_path"];
+	    }
+	}
+	export class ImportSummary {
+	    headings: number;
+	    tables: number;
+	    images: number;
+
+	    static createFrom(source: any = {}) {
+	        return new ImportSummary(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.headings = source["headings"];
+	        this.tables = source["tables"];
+	        this.images = source["images"];
+	    }
+	}
+	export class ImportResult {
+	    path: string;
+	    format: string;
+	    backend: string;
+	    markdown: string;
+	    assets_dir?: string;
+	    summary: ImportSummary;
+	    diagnostics: ExportDiagnostic[];
+
+	    static createFrom(source: any = {}) {
+	        return new ImportResult(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.format = source["format"];
+	        this.backend = source["backend"];
+	        this.markdown = source["markdown"];
+	        this.assets_dir = source["assets_dir"];
+	        this.summary = this.convertValues(source["summary"], ImportSummary);
+	        this.diagnostics = this.convertValues(source["diagnostics"], ExportDiagnostic);
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 
 }
 

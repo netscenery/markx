@@ -27,7 +27,7 @@ var (
 var serveCmd = &cobra.Command{
 	Use:   "serve [file]",
 	Short: "Start the viewer with an optional pre-loaded file",
-	Long:  "Start a local HTTP server serving the MarkX viewer. Optionally specify a .md or .mx file to open immediately.",
+	Long:  "Start a local HTTP server serving the MarkX viewer. Optionally specify a .md, .mx, or .docx file to open immediately.",
 	Args:  cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		var initialFile string
@@ -53,6 +53,19 @@ var serveCmd = &cobra.Command{
 			}
 			if _, err := os.Stat(absPath); err != nil {
 				return fmt.Errorf("file not found: %s", absPath)
+			}
+			if strings.EqualFold(filepath.Ext(absPath), ".docx") {
+				imported := strings.TrimSuffix(absPath, filepath.Ext(absPath)) + ".md"
+				result, err := convert.Import(convert.ImportOptions{
+					SourcePath: absPath,
+					Format:     "md",
+					Backend:    "builtin",
+					OutPath:    imported,
+				})
+				if err != nil {
+					return fmt.Errorf("importing %s: %w", absPath, err)
+				}
+				absPath = result.Path
 			}
 			initialFile = absPath
 		}
@@ -264,6 +277,57 @@ var serveCmd = &cobra.Command{
 		mux.HandleFunc("/api/export-backends", func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(convert.DetectBackends())
+		})
+
+		mux.HandleFunc("/api/import", func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost {
+				http.Error(w, "POST required", http.StatusMethodNotAllowed)
+				return
+			}
+			var req struct {
+				Path    string `json:"path"`
+				Format  string `json:"format"`
+				Backend string `json:"backend"`
+				OutPath string `json:"out_path"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				http.Error(w, "invalid request body", http.StatusBadRequest)
+				return
+			}
+			if req.Path == "" {
+				http.Error(w, "path is required", http.StatusBadRequest)
+				return
+			}
+			absPath, err := resolveServePath(req.Path, allowedRoot)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			outPath := req.OutPath
+			if outPath == "" {
+				format := req.Format
+				if format == "" {
+					format = "md"
+				}
+				outPath = strings.TrimSuffix(absPath, filepath.Ext(absPath)) + "." + format
+			}
+			absOut, err := resolveCreatableServePath(outPath, allowedRoot)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			result, err := convert.Import(convert.ImportOptions{
+				SourcePath: absPath,
+				Format:     req.Format,
+				Backend:    req.Backend,
+				OutPath:    absOut,
+			})
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(result)
 		})
 
 		mux.HandleFunc("/api/export", func(w http.ResponseWriter, r *http.Request) {

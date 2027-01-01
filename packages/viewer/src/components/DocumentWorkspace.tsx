@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Eye, Code, Save } from 'lucide-react';
 import { detectExportBackends, exportDocument, saveTextFile } from '../api';
+import { ImportDocxControls } from './ImportDocxControls';
 import { useMirror } from '../context';
 import { documentBody } from '../editor/document';
 import { renderDocumentHtml } from '../editor/html';
@@ -50,6 +51,7 @@ export function DocumentWorkspace() {
     setActiveSectionId,
     reloadGeneration,
     sectionChanges,
+    importNotice,
   } = useMirror();
   const [editing, setEditing] = useState(defaultEditMode);
   const [surface, setSurface] = useState<'rendered' | 'source'>('rendered');
@@ -478,6 +480,7 @@ export function DocumentWorkspace() {
                   {pandocAvailable && <option value="pandoc">Pandoc</option>}
                 </select>
               </label>
+              <ImportDocxControls compact />
             </div>
           </div>
           <div className="markx-ribbon-end">
@@ -525,6 +528,11 @@ export function DocumentWorkspace() {
         {message && (
           <p role="status" className="mt-2 text-xs text-zinc-500">
             {message}
+          </p>
+        )}
+        {importNotice && (
+          <p role="status" className="mt-2 text-xs text-zinc-500">
+            {importNotice}
           </p>
         )}
         <ReloadBanner />
