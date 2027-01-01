@@ -24,6 +24,10 @@ func resetCLI() {
 	editDiffPath = ""
 	editMirrorPath = ""
 	editInPlace = false
+	convertTo = ""
+	convertOut = ""
+	convertBackend = "builtin"
+	convertNumbered = false
 
 	resetCommandTree(rootCmd)
 	rootCmd.SetArgs(nil)

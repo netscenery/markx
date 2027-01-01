@@ -71,6 +71,13 @@ func appMenu(app *App) *menu.Menu {
 	fileMenu.AddText("Save As...", keys.Combo("s", keys.CmdOrCtrlKey, keys.ShiftKey), func(_ *menu.CallbackData) {
 		emitMenuEvent(app, "markx:save-as")
 	})
+	fileMenu.AddSeparator()
+	fileMenu.AddText("Export PDF (.pdf)", nil, func(_ *menu.CallbackData) {
+		emitMenuEvent(app, "markx:export-pdf")
+	})
+	fileMenu.AddText("Export Word (.docx)", nil, func(_ *menu.CallbackData) {
+		emitMenuEvent(app, "markx:export-docx")
+	})
 	mainMenu.Append(menu.SubMenu("File", fileMenu))
 	mainMenu.Append(menu.SubMenu("Edit", editorMenu(app)))
 	mainMenu.Append(menu.WindowMenu())

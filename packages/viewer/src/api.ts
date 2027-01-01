@@ -13,6 +13,36 @@ export interface SaveResult {
   path: string;
 }
 
+export interface ExportDiagnostic {
+  severity: string;
+  code: string;
+  message: string;
+  path?: string;
+}
+
+export interface ExportResult {
+  path: string;
+  format: string;
+  backend: string;
+  diagnostics: ExportDiagnostic[];
+}
+
+export interface ExportBackends {
+  builtin: boolean;
+  pandoc: boolean;
+  pandoc_path?: string;
+}
+
+export interface ExportRequest {
+  path: string;
+  content: string;
+  filename: string;
+  format: 'pdf' | 'docx';
+  backend: string;
+  numbered: boolean;
+  out_path: string;
+}
+
 export interface ServerInfo {
   file?: string;
   mode: 'server' | 'static' | 'desktop';
@@ -36,6 +66,8 @@ declare global {
           SetRecentFiles: (paths: string[]) => Promise<void>;
           WatchFile: (path: string) => Promise<void>;
           StopWatch: () => Promise<void>;
+          ExportDocument: (req: ExportRequest) => Promise<ExportResult>;
+          DetectExportBackends: () => Promise<ExportBackends>;
         };
       };
     };
@@ -187,6 +219,61 @@ export async function openNativeFileDialog(): Promise<string> {
 export async function openNativeSaveFileDialog(defaultFilename: string): Promise<string> {
   if (!isWails()) throw new Error('Native save dialog only available in desktop mode');
   return window.go!.main.App.SaveFileDialog(defaultFilename);
+}
+
+export async function detectExportBackends(): Promise<ExportBackends> {
+  if (isWails()) {
+    return window.go!.main.App.DetectExportBackends();
+  }
+  try {
+    const res = await fetch(`${BASE}/api/export-backends`);
+    if (!res.ok) throw new Error();
+    return await res.json();
+  } catch {
+    return { builtin: true, pandoc: false };
+  }
+}
+
+export async function exportDocument(req: {
+  path: string | null;
+  content: string;
+  filename: string;
+  format: 'pdf' | 'docx';
+  backend: string;
+  numbered: boolean;
+  outPath?: string | null;
+}): Promise<ExportResult> {
+  if (isWails()) {
+    const result = await window.go!.main.App.ExportDocument({
+      path: req.path ?? '',
+      content: req.content,
+      filename: req.filename,
+      format: req.format,
+      backend: req.backend,
+      numbered: req.numbered,
+      out_path: req.outPath ?? '',
+    });
+    if (!result?.path) throw new Error('Export cancelled.');
+    return result;
+  }
+  const res = await fetch(`${BASE}/api/export`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      path: req.path,
+      content: req.content,
+      filename: req.filename,
+      format: req.format,
+      backend: req.backend,
+      numbered: req.numbered,
+      out_path: req.outPath ?? '',
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(err || `Failed to export: ${res.status}`);
+  }
+  return await res.json();
 }
 
 export async function listFiles(dir: string): Promise<string[]> {

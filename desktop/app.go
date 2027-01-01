@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"netscenery.com/markx/convert"
 	"netscenery.com/markx/core"
 )
 
@@ -102,6 +104,23 @@ type EditResult struct {
 
 type SaveResult struct {
 	Path string `json:"path"`
+}
+
+type ExportRequest struct {
+	Path     string `json:"path"`
+	Content  string `json:"content"`
+	Filename string `json:"filename"`
+	Format   string `json:"format"`
+	Backend  string `json:"backend"`
+	Numbered bool   `json:"numbered"`
+	OutPath  string `json:"out_path"`
+}
+
+type ExportResult struct {
+	Path        string               `json:"path"`
+	Format      string               `json:"format"`
+	Backend     string               `json:"backend"`
+	Diagnostics []convert.Diagnostic `json:"diagnostics"`
 }
 
 func (a *App) ParseFile(path string) (*ParseResult, error) {
@@ -249,4 +268,68 @@ func writeExport(path, content string) (*SaveResult, error) {
 		return nil, err
 	}
 	return &SaveResult{Path: path}, nil
+}
+
+func (a *App) DetectExportBackends() convert.Backends {
+	return convert.DetectBackends()
+}
+
+func (a *App) ExportDocument(req ExportRequest) (*ExportResult, error) {
+	format := strings.ToLower(strings.TrimPrefix(req.Format, "."))
+	if format != convert.FormatPDF && format != convert.FormatDOCX {
+		return nil, fmt.Errorf("unsupported export format %q (use pdf or docx)", req.Format)
+	}
+	outPath := req.OutPath
+	if outPath == "" {
+		defaultName := req.Filename
+		if defaultName == "" {
+			defaultName = "Untitled.md"
+		}
+		defaultName = strings.TrimSuffix(defaultName, filepath.Ext(defaultName)) + "." + format
+		title := "Export PDF"
+		filterName := "PDF Files"
+		pattern := "*.pdf"
+		if format == convert.FormatDOCX {
+			title = "Export Word"
+			filterName = "Word Documents"
+			pattern = "*.docx"
+		}
+		if a.ctx == nil {
+			return nil, fmt.Errorf("save dialog is unavailable")
+		}
+		path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+			Title:           title,
+			DefaultFilename: defaultName,
+			Filters: []runtime.FileFilter{
+				{DisplayName: filterName, Pattern: pattern},
+				{DisplayName: "All Files", Pattern: "*"},
+			},
+		})
+		if err != nil || path == "" {
+			return nil, err
+		}
+		outPath = path
+	}
+
+	sourcePath := req.Path
+	if sourcePath == "" {
+		sourcePath = req.Filename
+	}
+	result, err := convert.Export(convert.Options{
+		SourcePath: sourcePath,
+		Source:     []byte(req.Content),
+		Format:     format,
+		Backend:    req.Backend,
+		Numbered:   req.Numbered,
+		OutPath:    outPath,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &ExportResult{
+		Path:        result.Path,
+		Format:      result.Format,
+		Backend:     result.Backend,
+		Diagnostics: result.Diagnostics,
+	}, nil
 }

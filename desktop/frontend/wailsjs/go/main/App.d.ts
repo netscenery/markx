@@ -5,6 +5,10 @@ import {main} from '../models';
 
 export function ApplyEdits(arg1:string,arg2:string,arg3:string,arg4:Array<core.EditOperation>,arg5:boolean):Promise<main.EditResult>;
 
+export function DetectExportBackends():Promise<main.ExportBackends>;
+
+export function ExportDocument(arg1:main.ExportRequest):Promise<main.ExportResult>;
+
 export function OpenFileDialog():Promise<string>;
 
 export function ParseContent(arg1:string,arg2:string):Promise<main.ParseResult>;

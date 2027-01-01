@@ -6,6 +6,14 @@ export function ApplyEdits(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['ApplyEdits'](arg1, arg2, arg3, arg4, arg5);
 }
 
+export function DetectExportBackends() {
+  return window['go']['main']['App']['DetectExportBackends']();
+}
+
+export function ExportDocument(arg1) {
+  return window['go']['main']['App']['ExportDocument'](arg1);
+}
+
 export function OpenFileDialog() {
   return window['go']['main']['App']['OpenFileDialog']();
 }
