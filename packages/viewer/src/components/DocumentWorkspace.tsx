@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Eye, Code, Save } from 'lucide-react';
-import { saveTextFile } from '../api';
+import { detectExportBackends, exportDocument, saveTextFile } from '../api';
 import { useMirror } from '../context';
 import { documentBody } from '../editor/document';
 import { renderDocumentHtml } from '../editor/html';
-import { presentPrintableDocument } from '../editor/print';
 import {
   DOCUMENT_FONTS,
   DOCUMENT_TEXT,
@@ -45,6 +44,8 @@ export function DocumentWorkspace() {
   const [savePath, setSavePath] = useState(filePath ?? '');
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [exportBackend, setExportBackend] = useState('builtin');
+  const [pandocAvailable, setPandocAvailable] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [findQuery, setFindQuery] = useState('');
   const [replaceText, setReplaceText] = useState('');
@@ -92,12 +93,41 @@ export function DocumentWorkspace() {
     }
   }
 
-  function exportPdf() {
+  async function exportBinary(format: 'pdf' | 'docx') {
+    if (saving) return;
+    const base = filePath || (serverMode === 'server' ? savePath.trim() : '');
+    if (serverMode === 'static') {
+      setMessage('PDF and Word export need the desktop app or markx serve.');
+      return;
+    }
+    if (serverMode !== 'desktop' && !base) {
+      setMessage('Enter a path under the server root before exporting.');
+      return;
+    }
+    const filename = exportFilename(base || filePath || 'Untitled.md', format === 'pdf' ? '.pdf' : '.docx');
+    const path = serverMode === 'desktop' ? null : base;
+    const outPath =
+      serverMode === 'desktop'
+        ? null
+        : base.replace(/\.(markdown|md|mx)$/i, '') + (format === 'pdf' ? '.pdf' : '.docx');
+    setSaving(true);
+    setMessage(null);
     try {
-      presentPrintableDocument(documentHtml());
-      setMessage('Opened the print dialog. Choose Save as PDF.');
+      const saved = await exportDocument({
+        path,
+        content: markdown,
+        filename,
+        format,
+        backend: exportBackend,
+        numbered: showHeadingNumbers,
+        outPath,
+      });
+      const warning = saved.diagnostics?.[0]?.message;
+      setMessage(warning ? `Exported ${saved.path} (${warning})` : `Exported ${saved.path}`);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Export failed.');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -190,6 +220,16 @@ export function DocumentWorkspace() {
     setRevealToken((token) => token + 1);
   }
 
+  useEffect(() => {
+    let cancelled = false;
+    void detectExportBackends().then((backends) => {
+      if (!cancelled) setPandocAvailable(!!backends.pandoc);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const sourceCount =
     surface === 'source' ? findMatches(markdown, findQuery, matchCase).length : 0;
   const matchCount = surface === 'source' ? sourceCount : findCount;
@@ -215,6 +255,12 @@ export function DocumentWorkspace() {
     const offReplace = window.runtime?.EventsOn('markx:replace', () => {
       openFind(true);
     });
+    const offExportPdf = window.runtime?.EventsOn('markx:export-pdf', () => {
+      void exportBinary('pdf');
+    });
+    const offExportDocx = window.runtime?.EventsOn('markx:export-docx', () => {
+      void exportBinary('docx');
+    });
     const onPalette = (event: Event) => {
       const command = (event as CustomEvent<string>).detail;
       if (command === 'save') void save();
@@ -226,7 +272,8 @@ export function DocumentWorkspace() {
       else if (command === 'source') setSurface('source');
       else if (command === 'export-numbered') void exportNumbered();
       else if (command === 'export-html') void exportHtml();
-      else if (command === 'export-pdf') exportPdf();
+      else if (command === 'export-pdf') void exportBinary('pdf');
+      else if (command === 'export-docx') void exportBinary('docx');
     };
     window.addEventListener('markx:command', onPalette);
     const keydown = (event: KeyboardEvent) => {
@@ -251,6 +298,8 @@ export function DocumentWorkspace() {
       offToggle?.();
       offFind?.();
       offReplace?.();
+      offExportPdf?.();
+      offExportDocx?.();
       window.removeEventListener('markx:command', onPalette);
       window.removeEventListener('keydown', keydown);
     };
@@ -327,9 +376,23 @@ export function DocumentWorkspace() {
               <button type="button" onClick={() => void exportHtml()} disabled={saving}>
                 Export HTML
               </button>
-              <button type="button" onClick={exportPdf} disabled={saving}>
-                Export PDF
+              <button type="button" onClick={() => void exportBinary('pdf')} disabled={saving}>
+                Export PDF (.pdf)
               </button>
+              <button type="button" onClick={() => void exportBinary('docx')} disabled={saving}>
+                Export Word (.docx)
+              </button>
+              <label className="markx-ribbon-check">
+                Backend
+                <select
+                  aria-label="Export backend"
+                  value={exportBackend}
+                  onChange={(e) => setExportBackend(e.target.value)}
+                >
+                  <option value="builtin">Built-in</option>
+                  {pandocAvailable && <option value="pandoc">Pandoc</option>}
+                </select>
+              </label>
             </div>
           </div>
           <div className="markx-ribbon-end">

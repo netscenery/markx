@@ -48,7 +48,7 @@ MarkX should not become a multi-document knowledge workspace. MarkX owns the sin
 
 Implementation status (2026-12-15): phases 1 through 6 are implemented on `main`. The rendered editor is Tiptap. Markdown stays the saved source. The Go parser and Mirror remain the structural authority. Browser tests run against the Go server and do not launch the Wails window.
 
-Still open: toolbar state for the current selection, a clearer distinction among edit, source, preview, and dirty states, fuller menus and shortcuts, and a more stable narrow layout. PDF export opens the system print dialog instead of writing a `.pdf` file. Drag-and-drop section moves, outline collapse, duplicate-section, and range-level comments are not implemented.
+Still open: toolbar state for the current selection, a clearer distinction among edit, source, preview, and dirty states, fuller menus and shortcuts, and a more stable narrow layout. Drag-and-drop section moves, outline collapse, duplicate-section, and range-level comments are not implemented.
 
 ### Editing Kernel
 
@@ -129,11 +129,10 @@ Done:
 - Recent files and recovery of unsaved edits.
 - Save writes clean Markdown. Heading numbers are not written into the working file.
 - Export of numbered Markdown and a standalone HTML file.
-- PDF export opens a print preview of that HTML. The system dialog saves the PDF.
+- Direct `.pdf` and `.docx` export through the built-in converter, with Pandoc as an optional backend when it is installed.
 
 Still open:
 
-- A `.pdf` file written directly beside the document.
 - A stronger visible dirty state. Save is already disabled when the document is clean.
 - `.mx` remains an engine format. The editor's everyday files are `.md`.
 
