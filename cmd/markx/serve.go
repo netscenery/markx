@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"netscenery.com/markx/convert"
 	"netscenery.com/markx/core"
 )
 
@@ -258,6 +259,78 @@ var serveCmd = &cobra.Command{
 			}
 			w.Header().Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(map[string]interface{}{"path": absPath})
+		})
+
+		mux.HandleFunc("/api/export-backends", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(convert.DetectBackends())
+		})
+
+		mux.HandleFunc("/api/export", func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost {
+				http.Error(w, "POST required", http.StatusMethodNotAllowed)
+				return
+			}
+			var req struct {
+				Path     string `json:"path"`
+				Content  string `json:"content"`
+				Filename string `json:"filename"`
+				Format   string `json:"format"`
+				Backend  string `json:"backend"`
+				Numbered bool   `json:"numbered"`
+				OutPath  string `json:"out_path"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				http.Error(w, "invalid request body", http.StatusBadRequest)
+				return
+			}
+			source := []byte(req.Content)
+			filePath := req.Filename
+			if req.Path != "" {
+				absPath, err := resolveServePath(req.Path, allowedRoot)
+				if err != nil {
+					http.Error(w, err.Error(), http.StatusBadRequest)
+					return
+				}
+				filePath = absPath
+				if len(source) == 0 {
+					source, err = os.ReadFile(absPath)
+					if err != nil {
+						http.Error(w, fmt.Sprintf("reading file: %v", err), http.StatusNotFound)
+						return
+					}
+				}
+			}
+			if filePath == "" {
+				filePath = "untitled.md"
+			}
+			outPath := req.OutPath
+			if outPath == "" {
+				if req.Path == "" {
+					http.Error(w, "out_path or path is required", http.StatusBadRequest)
+					return
+				}
+				outPath = strings.TrimSuffix(req.Path, filepath.Ext(req.Path)) + "." + req.Format
+			}
+			absOut, err := resolveCreatableServePath(outPath, allowedRoot)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			result, err := convert.Export(convert.Options{
+				SourcePath: filePath,
+				Source:     source,
+				Format:     req.Format,
+				Backend:    req.Backend,
+				Numbered:   req.Numbered,
+				OutPath:    absOut,
+			})
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(result)
 		})
 
 		mux.HandleFunc("/api/files", func(w http.ResponseWriter, r *http.Request) {

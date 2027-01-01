@@ -613,7 +613,7 @@ test('appearance settings change the theme and document type', async ({ page }) 
   await expect(page.locator('html')).not.toHaveClass(/dark/);
 });
 
-test('html export keeps the source clean and pdf opens the same document', async ({ page }) => {
+test('html export keeps the source clean and pdf writes a file', async ({ page }) => {
   const dir = await mkdtemp('/private/tmp/markx-e2e-');
   const path = `${dir}/notes.md`;
   await document(page, '# Title\n\nBody <b>raw</b>\n\n## Second\n');
@@ -632,15 +632,14 @@ test('html export keeps the source clean and pdf opens the same document', async
   const saved = await readFile(path, 'utf8');
   expect(saved).toContain('# Title');
   expect(saved).not.toContain('# 1 Title');
-  await page.getByRole('button', { name: 'Export PDF' }).click();
-  await expect(page.getByRole('status')).toContainText('Save as PDF');
-  const preview = page.getByTitle('PDF preview');
-  await expect(preview).toBeVisible();
-  await expect
-    .poll(() => preview.evaluate((frame: HTMLIFrameElement) => frame.contentDocument?.body.textContent ?? ''))
-    .toContain('1 Title');
-  await page.getByRole('button', { name: 'Close preview' }).click();
-  await expect(preview).toBeHidden();
+  await page.getByRole('button', { name: 'Export PDF (.pdf)' }).click();
+  await expect(page.getByRole('status')).toContainText('Exported');
+  const pdf = await readFile(`${dir}/notes.pdf`);
+  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  await page.getByRole('button', { name: 'Export Word (.docx)' }).click();
+  await expect(page.getByRole('status')).toContainText('Exported');
+  const docx = await readFile(`${dir}/notes.docx`);
+  expect(docx.subarray(0, 2).toString()).toBe('PK');
 });
 
 test('Mermaid renders while retaining its source', async ({ page }) => {

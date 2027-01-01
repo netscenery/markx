@@ -150,7 +150,11 @@ markx outline docs/design.md
 markx read docs/design.md --section sec_...
 markx links docs/design.md
 markx diagnostics docs/design.md
+markx convert docs/design.md --to pdf --out docs/design.pdf
+markx convert docs/design.md --to docx --backend builtin
 ```
+
+PDF and DOCX export use the built-in offline converter by default. Pass `--backend pandoc` when Pandoc is installed and you want that converter instead.
 
 `outline`, `read`, `links`, and `diagnostics` print the same compact JSON as `markx agent --op ...`. `markx edit` remains the Editing API command (`--ops` JSON file, draft Markdown). Compact JSON edits stay on `markx agent --op edit --path <file>`.
 
