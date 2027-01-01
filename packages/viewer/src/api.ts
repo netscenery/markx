@@ -33,6 +33,29 @@ export interface ExportBackends {
   pandoc_path?: string;
 }
 
+export interface ImportSummary {
+  headings: number;
+  tables: number;
+  images: number;
+}
+
+export interface ImportResult {
+  path: string;
+  format: string;
+  backend: string;
+  markdown: string;
+  assets_dir?: string;
+  summary: ImportSummary;
+  diagnostics: ExportDiagnostic[];
+}
+
+export interface ImportRequest {
+  path: string;
+  format: 'md' | 'mx';
+  backend: string;
+  out_path: string;
+}
+
 export interface ExportRequest {
   path: string;
   content: string;
@@ -68,6 +91,9 @@ declare global {
           StopWatch: () => Promise<void>;
           ExportDocument: (req: ExportRequest) => Promise<ExportResult>;
           DetectExportBackends: () => Promise<ExportBackends>;
+          ImportDocxDialog: () => Promise<string>;
+          ImportDocument: (req: ImportRequest) => Promise<ImportResult>;
+          DetectImportBackends: () => Promise<ExportBackends>;
         };
       };
     };
@@ -274,6 +300,59 @@ export async function exportDocument(req: {
     throw new Error(err || `Failed to export: ${res.status}`);
   }
   return await res.json();
+}
+
+export async function openNativeDocxDialog(): Promise<string> {
+  if (!isWails()) throw new Error('Native dialog only available in desktop mode');
+  return window.go!.main.App.ImportDocxDialog();
+}
+
+export async function detectImportBackends(): Promise<ExportBackends> {
+  if (isWails()) {
+    return window.go!.main.App.DetectImportBackends();
+  }
+  return detectExportBackends();
+}
+
+export async function importDocument(req: {
+  path: string;
+  format?: 'md' | 'mx';
+  backend?: string;
+  outPath?: string | null;
+}): Promise<ImportResult> {
+  if (isWails()) {
+    const result = await window.go!.main.App.ImportDocument({
+      path: req.path,
+      format: req.format ?? 'md',
+      backend: req.backend ?? 'builtin',
+      out_path: req.outPath ?? '',
+    });
+    if (!result?.path) throw new Error('Import cancelled.');
+    return result;
+  }
+  const res = await fetch(`${BASE}/api/import`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      path: req.path,
+      format: req.format ?? 'md',
+      backend: req.backend ?? 'builtin',
+      out_path: req.outPath ?? '',
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(err || `Failed to import: ${res.status}`);
+  }
+  return await res.json();
+}
+
+export function formatImportNotice(result: ImportResult): string {
+  const summary = result.summary ?? { headings: 0, tables: 0, images: 0 };
+  const warnings = (result.diagnostics ?? []).filter((diag) => diag.severity !== 'info');
+  const base = `Imported ${result.path} (${summary.headings} headings, ${summary.tables} tables, ${summary.images} images, ${result.backend} backend)`;
+  if (warnings.length === 0) return base;
+  return `${base}. ${warnings[0].message}`;
 }
 
 export async function listFiles(dir: string): Promise<string[]> {

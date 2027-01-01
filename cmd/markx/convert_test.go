@@ -86,6 +86,69 @@ func TestConvertHelpListsExportFlags(t *testing.T) {
 	}
 }
 
+func TestConvertAndImportDOCX(t *testing.T) {
+	dir := t.TempDir()
+	mdPath := filepath.Join(dir, "notes.md")
+	md := "# CLI Import\n\nHello **world**.\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n"
+	if err := os.WriteFile(mdPath, []byte(md), 0644); err != nil {
+		t.Fatal(err)
+	}
+	docxOut := filepath.Join(dir, "notes.docx")
+	if _, stderr, err := runCLI(t, "", "convert", mdPath, "--to", "docx", "--out", docxOut); err != nil {
+		t.Fatalf("convert docx: %v\nstderr: %s", err, stderr)
+	}
+
+	imported := filepath.Join(dir, "imported.md")
+	_, stderr, err := runCLI(t, "", "convert", docxOut, "--to", "md", "--out", imported, "--backend", "builtin")
+	if err != nil {
+		t.Fatalf("convert import: %v\nstderr: %s", err, stderr)
+	}
+	got, err := os.ReadFile(imported)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"# CLI Import", "**world**", "|"} {
+		if !strings.Contains(string(got), want) {
+			t.Fatalf("imported markdown missing %q:\n%s", want, got)
+		}
+	}
+	if !strings.Contains(stderr, "import_summary") {
+		t.Fatalf("stderr missing import summary:\n%s", stderr)
+	}
+
+	mxOut := filepath.Join(dir, "imported.mx")
+	if _, stderr, err = runCLI(t, "", "import", docxOut, "--to", "mx", "--out", mxOut); err != nil {
+		t.Fatalf("import mx: %v\nstderr: %s", err, stderr)
+	}
+	mx, err := os.ReadFile(mxOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !core.IsMXFile(mx) {
+		t.Fatalf("import --to mx did not write markers:\n%s", mx)
+	}
+}
+
+func TestImportPandocMissingIsActionable(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	dir := t.TempDir()
+	mdPath := filepath.Join(dir, "doc.md")
+	if err := os.WriteFile(mdPath, []byte("# Title\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	docxOut := filepath.Join(dir, "doc.docx")
+	if _, stderr, err := runCLI(t, "", "convert", mdPath, "--to", "docx", "--out", docxOut); err != nil {
+		t.Fatalf("convert docx: %v\nstderr: %s", err, stderr)
+	}
+	_, stderr, err := runCLI(t, "", "import", docxOut, "--backend", "pandoc", "--out", filepath.Join(dir, "doc.md"))
+	if err == nil {
+		t.Fatal("expected pandoc import to fail when pandoc is missing")
+	}
+	if !strings.Contains(err.Error()+stderr, "pandoc was requested but was not found on PATH") {
+		t.Fatalf("error = %v stderr=%s", err, stderr)
+	}
+}
+
 func assertDOCXContains(t *testing.T, path string, wants ...string) {
 	t.Helper()
 	data, err := os.ReadFile(path)

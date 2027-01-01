@@ -223,6 +223,7 @@ function buildCommands({
   if (canOpen) {
     commands.push({ id: 'open', title: 'Open document', group: 'File', run: onOpen });
   }
+  commands.push({ id: 'import-docx', title: 'Import Word (.docx)', group: 'File', keywords: 'import word docx', run: () => onWorkspace('import-docx') });
   if (open) {
     commands.push(
       { id: 'save', title: 'Save', group: 'File', keywords: 'save', run: () => onWorkspace('save') },

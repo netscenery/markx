@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import type { DiffResult, EditOperation, MirrorJSON, Section } from './types';
-import { getServerInfo, parseFile, parseContent, applyEdits as applyEditsAPI, saveMarkdown, watchFile, stopWatch, type ServerInfo } from './api';
+import { getServerInfo, parseFile, parseContent, applyEdits as applyEditsAPI, saveMarkdown, watchFile, stopWatch, importDocument, formatImportNotice, type ServerInfo } from './api';
 import { detectSectionChanges, type SectionChange } from './editor/changes';
 import {
   appliedReloadState,
@@ -95,6 +95,9 @@ interface MirrorContextValue {
   newDocument: () => Promise<void>;
   openFile: (path: string) => Promise<void>;
   openFileContent: (content: string, filename: string) => Promise<void>;
+  importDocx: (path: string, backend?: string, format?: 'md' | 'mx') => Promise<void>;
+  importNotice: string | null;
+  clearImportNotice: () => void;
   updateMarkdownContent: (content: string) => Promise<void>;
   applyEditOperations: (operations: EditOperation[], write?: boolean) => Promise<DiffResult>;
   saveCurrentDocument: (path?: string | null, content?: string) => Promise<string>;
@@ -115,6 +118,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
   const [serverMode, setServerMode] = useState<'server' | 'static' | 'desktop'>('static');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [isNewDocument, setIsNewDocument] = useState(false);
   const [defaultEditMode, setDefaultEditMode] = useState(false);
@@ -284,6 +288,15 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setError(null);
     try {
+      if (path.toLowerCase().endsWith('.docx')) {
+        const imported = await importDocument({ path, backend: 'builtin', format: 'md' });
+        const result = await parseFile(imported.path);
+        loadMirror(result.mirror, result.markdown, imported.path);
+        noteRecent(imported.path);
+        setIsNewDocument(false);
+        setImportNotice(formatImportNotice(imported));
+        return;
+      }
       const result = await parseFile(path);
       loadMirror(result.mirror, result.markdown, path);
       noteRecent(path);
@@ -295,6 +308,23 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     }
   }, [dropRecent, loadMirror, noteRecent]);
+
+  const importDocx = useCallback(async (path: string, backend = 'builtin', format: 'md' | 'mx' = 'md') => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await importDocument({ path, backend, format });
+      const parsed = await parseFile(result.path);
+      loadMirror(parsed.mirror, parsed.markdown, result.path);
+      noteRecent(result.path);
+      setIsNewDocument(false);
+      setImportNotice(formatImportNotice(result));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to import document');
+    } finally {
+      setLoading(false);
+    }
+  }, [loadMirror, noteRecent]);
 
   const openFileContent = useCallback(async (content: string, filename: string) => {
     setLoading(true);
@@ -652,7 +682,7 @@ export function MirrorProvider({ children }: { children: ReactNode }) {
     <MirrorContext.Provider value={{
       mirror, markdown, documentSession, showHeadingNumbers, setShowHeadingNumbers: setHeadingNumbering, setDraft, setEditorBody, exportNumberedDocument, filePath, recentFiles, recoveryOffer, recoverySnapshots, restoreRecovery, discardRecovery, serverMode, loading, error, dirty, isNewDocument, defaultEditMode, lastDiff,
       sectionChanges, dismissSectionChanges, externalReload, reloadGeneration, reloadFromDisk, acceptExternalReload, keepLocalEdits, handleExternalFileEvent,
-      activeSectionId, setActiveSectionId, comments, addComment, deleteComment, sectionHashes, workspaceSettings, setWorkspaceSettings, loadMirror, newDocument, openFile, openFileContent, updateMarkdownContent, applyEditOperations, saveCurrentDocument,
+      activeSectionId, setActiveSectionId, comments, addComment, deleteComment, sectionHashes, workspaceSettings, setWorkspaceSettings, loadMirror, newDocument, openFile, openFileContent, importDocx, importNotice, clearImportNotice: () => setImportNotice(null), updateMarkdownContent, applyEditOperations, saveCurrentDocument,
     }}>
       {children}
     </MirrorContext.Provider>

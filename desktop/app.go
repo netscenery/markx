@@ -123,6 +123,23 @@ type ExportResult struct {
 	Diagnostics []convert.Diagnostic `json:"diagnostics"`
 }
 
+type ImportRequest struct {
+	Path    string `json:"path"`
+	Format  string `json:"format"`
+	Backend string `json:"backend"`
+	OutPath string `json:"out_path"`
+}
+
+type ImportResult struct {
+	Path        string                `json:"path"`
+	Format      string                `json:"format"`
+	Backend     string                `json:"backend"`
+	Markdown    string                `json:"markdown"`
+	AssetsDir   string                `json:"assets_dir,omitempty"`
+	Summary     convert.ImportSummary `json:"summary"`
+	Diagnostics []convert.Diagnostic  `json:"diagnostics"`
+}
+
 func (a *App) ParseFile(path string) (*ParseResult, error) {
 	source, err := os.ReadFile(path)
 	if err != nil {
@@ -213,6 +230,19 @@ func (a *App) OpenFileDialog() (string, error) {
 	return path, err
 }
 
+func (a *App) ImportDocxDialog() (string, error) {
+	if a.ctx == nil {
+		return "", fmt.Errorf("open dialog is unavailable")
+	}
+	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "Import Word Document",
+		Filters: []runtime.FileFilter{
+			{DisplayName: "Word Documents", Pattern: "*.docx"},
+			{DisplayName: "All Files", Pattern: "*"},
+		},
+	})
+}
+
 func (a *App) SaveFileDialog(defaultFilename string) (string, error) {
 	if defaultFilename == "" {
 		defaultFilename = "Untitled.md"
@@ -272,6 +302,46 @@ func writeExport(path, content string) (*SaveResult, error) {
 
 func (a *App) DetectExportBackends() convert.Backends {
 	return convert.DetectBackends()
+}
+
+func (a *App) DetectImportBackends() convert.Backends {
+	return convert.DetectBackends()
+}
+
+func (a *App) ImportDocument(req ImportRequest) (*ImportResult, error) {
+	if req.Path == "" {
+		path, err := a.ImportDocxDialog()
+		if err != nil || path == "" {
+			return nil, err
+		}
+		req.Path = path
+	}
+	format := strings.ToLower(strings.TrimPrefix(req.Format, "."))
+	if format == "" {
+		format = "md"
+	}
+	outPath := req.OutPath
+	if outPath == "" {
+		outPath = strings.TrimSuffix(req.Path, filepath.Ext(req.Path)) + "." + format
+	}
+	result, err := convert.Import(convert.ImportOptions{
+		SourcePath: req.Path,
+		Format:     format,
+		Backend:    req.Backend,
+		OutPath:    outPath,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &ImportResult{
+		Path:        result.Path,
+		Format:      result.Format,
+		Backend:     result.Backend,
+		Markdown:    result.Markdown,
+		AssetsDir:   result.AssetsDir,
+		Summary:     result.Summary,
+		Diagnostics: result.Diagnostics,
+	}, nil
 }
 
 func (a *App) ExportDocument(req ExportRequest) (*ExportResult, error) {

@@ -7,7 +7,13 @@ export function ApplyEdits(arg1:string,arg2:string,arg3:string,arg4:Array<core.E
 
 export function DetectExportBackends():Promise<main.ExportBackends>;
 
+export function DetectImportBackends():Promise<main.ExportBackends>;
+
 export function ExportDocument(arg1:main.ExportRequest):Promise<main.ExportResult>;
+
+export function ImportDocument(arg1:main.ImportRequest):Promise<main.ImportResult>;
+
+export function ImportDocxDialog():Promise<string>;
 
 export function OpenFileDialog():Promise<string>;
 

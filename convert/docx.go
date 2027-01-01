@@ -56,9 +56,10 @@ type docxImage struct {
 }
 
 type docxRel struct {
-	ID     string
-	Type   string
-	Target string
+	ID       string
+	Type     string
+	Target   string
+	External bool
 }
 
 func (w *docxWriter) collectImages(blocks []Block) {
@@ -119,6 +120,23 @@ func (w *docxWriter) addImage(img *Image) {
 		Type:   "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
 		Target: "media/" + name,
 	})
+}
+
+func (w *docxWriter) addHyperlink(href string) string {
+	for _, rel := range w.rels {
+		if rel.External && rel.Target == href {
+			return rel.ID
+		}
+	}
+	w.nextRel++
+	relID := fmt.Sprintf("rId%d", w.nextRel)
+	w.rels = append(w.rels, docxRel{
+		ID:       relID,
+		Type:     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+		Target:   href,
+		External: true,
+	})
+	return relID
 }
 
 func (w *docxWriter) imageRel(img *Image) string {
@@ -270,9 +288,19 @@ func (w *docxWriter) writeInlines(b *strings.Builder, inlines []Inline, bold, it
 			if text == "" {
 				text = inlinesText(in.Children)
 			}
-			w.writeRun(b, text, bold, italic, false)
-			if in.Href != "" && in.Href != text {
-				w.writeRun(b, " ("+in.Href+")", false, true, false)
+			if in.Href != "" {
+				relID := w.addHyperlink(in.Href)
+				fmt.Fprintf(b, `<w:hyperlink r:id="%s">`, relID)
+				if len(in.Children) > 0 {
+					w.writeInlines(b, in.Children, bold, italic)
+				} else {
+					w.writeRun(b, text, bold, italic, false)
+				}
+				b.WriteString(`</w:hyperlink>`)
+			} else if len(in.Children) > 0 {
+				w.writeInlines(b, in.Children, bold, italic)
+			} else {
+				w.writeRun(b, text, bold, italic, false)
 			}
 		case "image":
 			w.writeImage(b, in.Image)
@@ -317,8 +345,12 @@ func (w *docxWriter) writeImage(b *strings.Builder, img *Image) {
 	}
 	cx, cy := imageEMU(img)
 	docID := len(w.images) + 1
-	fmt.Fprintf(b, `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="%d" cy="%d"/><wp:docPr id="%d" name="%s"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="%s"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="%s"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="%d" cy="%d"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`,
-		cx, cy, docID, xmlEscape(filepath.Base(img.Href)), xmlEscape(filepath.Base(img.Href)), rel, cx, cy)
+	label := img.Alt
+	if label == "" {
+		label = filepath.Base(img.Href)
+	}
+	fmt.Fprintf(b, `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="%d" cy="%d"/><wp:docPr id="%d" name="%s" descr="%s"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="%s"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="%s"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="%d" cy="%d"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`,
+		cx, cy, docID, xmlEscape(label), xmlEscape(label), xmlEscape(label), rel, cx, cy)
 }
 
 func imageEMU(img *Image) (int, int) {
@@ -364,6 +396,10 @@ func (w *docxWriter) documentRels() string {
 	b.WriteString(`<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`)
 	b.WriteString(`<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>`)
 	for _, rel := range w.rels {
+		if rel.External {
+			fmt.Fprintf(&b, `<Relationship Id="%s" Type="%s" Target="%s" TargetMode="External"/>`, rel.ID, rel.Type, xmlEscape(rel.Target))
+			continue
+		}
 		fmt.Fprintf(&b, `<Relationship Id="%s" Type="%s" Target="%s"/>`, rel.ID, rel.Type, xmlEscape(rel.Target))
 	}
 	b.WriteString(`</Relationships>`)
