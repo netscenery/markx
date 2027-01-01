@@ -30,51 +30,64 @@ var agentCmd = &cobra.Command{
 		if agentPath == "" {
 			return fmt.Errorf("--path is required")
 		}
-		absPath, err := filepath.Abs(agentPath)
-		if err != nil {
-			return fmt.Errorf("resolving path: %w", err)
-		}
-		if resolved, err := filepath.EvalSymlinks(absPath); err == nil {
-			absPath = resolved
-		}
-		source, err := os.ReadFile(absPath)
-		if err != nil {
-			return fmt.Errorf("reading file: %w", err)
-		}
-
-		var out interface{}
-		switch agentOp {
-		case "outline":
-			var m *core.MirrorJSON
-			if m, _, err = parseAgentDocument(source, absPath); err == nil {
-				out = agentOutlineFrom(m)
-			}
-		case "read":
-			var m *core.MirrorJSON
-			var text []byte
-			if m, text, err = parseAgentDocument(source, absPath); err == nil {
-				out, err = agentReadFrom(m, text, agentSectionID)
-			}
-		case "links":
-			var m *core.MirrorJSON
-			if m, _, err = parseAgentDocument(source, absPath); err == nil {
-				out = agentLinksFrom(m)
-			}
-		case "diagnostics":
-			var m *core.MirrorJSON
-			if m, _, err = parseAgentDocument(source, absPath); err == nil {
-				out = agentDiagnosticsFrom(m)
-			}
-		case "edit":
-			out, err = agentEditFrom(source, absPath, os.Stdin)
-		default:
-			err = fmt.Errorf("unsupported --op %q (want outline|read|links|diagnostics|edit)", agentOp)
-		}
-		if err != nil {
-			return err
-		}
-		return json.NewEncoder(os.Stdout).Encode(out)
+		return executeAgent(agentOp, agentPath, agentSectionID, agentWorkspace, agentWrite, agentEmitSource, os.Stdin)
 	},
+}
+
+// executeAgent runs one compact JSON agent operation and writes the result to
+// stdout. Top-level aliases (outline, read, links, diagnostics) share this path
+// with `markx agent --op ...` so both surfaces stay identical.
+func executeAgent(op, path, sectionID, workspace string, write, emitSource bool, opsInput io.Reader) error {
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return fmt.Errorf("resolving path: %w", err)
+	}
+	if resolved, err := filepath.EvalSymlinks(absPath); err == nil {
+		absPath = resolved
+	}
+	source, err := os.ReadFile(absPath)
+	if err != nil {
+		return fmt.Errorf("reading file: %w", err)
+	}
+
+	prevSection, prevWorkspace, prevWrite, prevEmit := agentSectionID, agentWorkspace, agentWrite, agentEmitSource
+	agentSectionID, agentWorkspace, agentWrite, agentEmitSource = sectionID, workspace, write, emitSource
+	defer func() {
+		agentSectionID, agentWorkspace, agentWrite, agentEmitSource = prevSection, prevWorkspace, prevWrite, prevEmit
+	}()
+
+	var out interface{}
+	switch op {
+	case "outline":
+		var m *core.MirrorJSON
+		if m, _, err = parseAgentDocument(source, absPath); err == nil {
+			out = agentOutlineFrom(m)
+		}
+	case "read":
+		var m *core.MirrorJSON
+		var text []byte
+		if m, text, err = parseAgentDocument(source, absPath); err == nil {
+			out, err = agentReadFrom(m, text, sectionID)
+		}
+	case "links":
+		var m *core.MirrorJSON
+		if m, _, err = parseAgentDocument(source, absPath); err == nil {
+			out = agentLinksFrom(m)
+		}
+	case "diagnostics":
+		var m *core.MirrorJSON
+		if m, _, err = parseAgentDocument(source, absPath); err == nil {
+			out = agentDiagnosticsFrom(m)
+		}
+	case "edit":
+		out, err = agentEditFrom(source, absPath, opsInput)
+	default:
+		err = fmt.Errorf("unsupported --op %q (want outline|read|links|diagnostics|edit)", op)
+	}
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(os.Stdout).Encode(out)
 }
 
 // parseAgentDocument parses either format and returns the mirror together with

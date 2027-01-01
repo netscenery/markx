@@ -9,7 +9,7 @@ MarkX has two core surfaces on one deterministic engine: Markdown in, a Mirror J
 
 MarkX is a structured cross-platform desktop Markdown editor for macOS, Windows, and Linux (Wails + React), built for long-lived specs, PRDs, and technical docs.
 
-- Clean standard Markdown, with no wikilinks or private syntax
+- Standard `.md` stays clean and portable; optional `.mx` files embed stable section IDs as `<!-- markx:sec:... -->` comments
 - 100% offline, without AI
 - Rendered and source editing
 - Live outline
@@ -64,15 +64,17 @@ codex mcp add markx -- npx -y markx-mcp
 
 If a bundled binary is missing for the current OS/arch, the server falls back to `markx` on `PATH` or `MARKX_BINARY`.
 
-### MCP Registry
+### Desktop editor
 
-MarkX is listed on the [Official MCP Registry](https://registry.modelcontextprotocol.io/) as [`io.github.netscenery/markx`](https://registry.modelcontextprotocol.io/v0.1/servers?search=markx) (version `0.2.0`, status `active`) and on [Glama](https://glama.ai/mcp/servers/netscenery/markx). It is also catalogued on [AskOpenSource](https://askopensource.com/tools/netscenery/markx/).
+Download an unsigned desktop package from the [latest release](https://github.com/netscenery/markx/releases/latest):
 
-The published `0.2.0` registry record currently points at the OCI image `ghcr.io/netscenery/markx-mcp:0.2.0` with `stdio` transport. This repository's `server.json` also lists the npm package `markx-mcp` for the next registry publish. Docker remains an alternative. Mount the directory that holds your Markdown files, because relative tool paths resolve against the server working directory:
+- macOS: `MarkX-darwin-arm64.zip`
+- Windows: `MarkX-windows-amd64-installer.exe`
+- Linux: `MarkX-linux-amd64.tar.gz`
 
-```sh
-docker run -i --rm -v "$PWD:/work" -w /work ghcr.io/netscenery/markx-mcp:0.2.0
-```
+These packages are built on GitHub-hosted runners. They are not Developer ID signed or notarized. On macOS, the first launch of the unsigned app needs an extra confirmation: right-click `MarkX.app` and choose **Open**, or allow it in **System Settings → Privacy & Security**. If macOS says the app is damaged, run `xattr -cr /Applications/MarkX.app`. On Windows, SmartScreen may ask you to confirm with More info → Run anyway. Linux needs GTK 3 and WebKit2GTK 4.1. Details are in [`desktop/README.md`](desktop/README.md).
+
+To rebuild the packages, push a `v*` tag or run the **Release desktop** workflow.
 
 ### DeepSeek Harness
 
@@ -89,6 +91,16 @@ https://fastly.jsdelivr.net/gh/netscenery/markx@main/integrations/dsh/market/ind
 ```
 
 Backup edge: `https://gcore.jsdelivr.net/gh/netscenery/markx@main/integrations/dsh/market/index.json`. Step-by-step: [`integrations/dsh/README.md`](integrations/dsh/README.md).
+
+### MCP Registry
+
+MarkX is listed on the [Official MCP Registry](https://registry.modelcontextprotocol.io/) as [`io.github.netscenery/markx`](https://registry.modelcontextprotocol.io/v0.1/servers?search=markx) (version `0.2.1`, status `active`) and on [Glama](https://glama.ai/mcp/servers/netscenery/markx). It is also catalogued on [AskOpenSource](https://askopensource.com/tools/netscenery/markx/).
+
+The published `0.2.1` registry record lists both the npm package `markx-mcp` (`npx`, `stdio`) and the OCI image `ghcr.io/netscenery/markx-mcp:0.2.1` (`stdio`). Prefer `npx -y markx-mcp`. Docker remains an alternative. Mount the directory that holds your Markdown files, because relative tool paths resolve against the server working directory:
+
+```sh
+docker run -i --rm -v "$PWD:/work" -w /work ghcr.io/netscenery/markx-mcp:0.2.1
+```
 
 ### Cursor
 
@@ -134,21 +146,15 @@ curl -fsSL https://raw.githubusercontent.com/netscenery/markx/main/scripts/insta
 markx parse docs/design.md
 markx inspect docs/design.md
 markx validate docs/design.md
+markx outline docs/design.md
+markx read docs/design.md --section sec_...
+markx links docs/design.md
+markx diagnostics docs/design.md
 ```
 
+`outline`, `read`, `links`, and `diagnostics` print the same compact JSON as `markx agent --op ...`. `markx edit` remains the Editing API command (`--ops` JSON file, draft Markdown). Compact JSON edits stay on `markx agent --op edit --path <file>`.
+
 To build from source instead: `go build -o markx ./cmd/markx`.
-
-### Desktop editor
-
-Download an unsigned desktop package from the [latest release](https://github.com/netscenery/markx/releases/latest):
-
-- macOS: `MarkX-darwin-arm64.zip`
-- Windows: `MarkX-windows-amd64-installer.exe`
-- Linux: `MarkX-linux-amd64.tar.gz`
-
-These packages are built on GitHub-hosted runners. They are not Developer ID signed or notarized. On macOS, right-click the app and choose Open, or allow it in System Settings → Privacy & Security. If macOS says the app is damaged, run `xattr -cr /Applications/MarkX.app`. On Windows, SmartScreen may ask you to confirm with More info → Run anyway. Linux needs GTK 3 and WebKit2GTK 4.1. Details are in [`desktop/README.md`](desktop/README.md).
-
-To rebuild the packages, push a `v*` tag or run the **Release desktop** workflow.
 
 ## Why MarkX?
 
@@ -186,7 +192,7 @@ Markdown source
   -> optional AI semantic layer
 ```
 
-Markdown stays clean. MarkX does not require users to write wikilinks or private syntax.
+Standard `.md` stays clean and portable. MarkX also provides optional enhanced structured Markdown: `.mx` files embed stable section IDs as `<!-- markx:sec:... -->` comments. Writing that syntax is optional.
 
 ## Mirror JSON
 

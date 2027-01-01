@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 const serverPath = fileURLToPath(new URL('./server.mjs', import.meta.url))
+const packageJsonPath = fileURLToPath(new URL('./package.json', import.meta.url))
 
 function startServer() {
   const child = spawn(process.execPath, [serverPath], { stdio: ['pipe', 'pipe', 'pipe'] })
@@ -34,6 +35,28 @@ function startServer() {
     },
   }
 }
+
+test('initialize reports the package.json version', async () => {
+  const expected = JSON.parse(readFileSync(packageJsonPath, 'utf8')).version
+  const server = startServer()
+  try {
+    const initialized = await server.request({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: {
+        protocolVersion: '2025-03-26',
+        capabilities: {},
+        clientInfo: { name: 'markx-mcp-test', version: '0.0.0' },
+      },
+    })
+    assert.equal(initialized.id, 1)
+    assert.equal(initialized.result.serverInfo.name, 'markx-mcp')
+    assert.equal(initialized.result.serverInfo.version, expected)
+  } finally {
+    await server.stop()
+  }
+})
 
 test('tool responses keep the request id and refuse non-markdown paths', async () => {
   const server = startServer()

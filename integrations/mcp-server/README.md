@@ -67,14 +67,13 @@ Docker remains an alternative. Mount the directory that holds your Markdown
 files, because relative tool paths resolve against the server working directory:
 
 ```sh
-docker run -i --rm -v "$PWD:/work" -w /work ghcr.io/netscenery/markx-mcp:0.2.0
+docker run -i --rm -v "$PWD:/work" -w /work ghcr.io/netscenery/markx-mcp:0.2.1
 ```
 
 The same server is published as [`io.github.netscenery/markx`](https://registry.modelcontextprotocol.io/v0.1/servers?search=markx)
-on the Official MCP Registry (version `0.2.0`, status `active`) and listed on
-[Glama](https://glama.ai/mcp/servers/netscenery/markx). The published `0.2.0`
-record currently points at the OCI image; this repository's `server.json` also
-lists the npm package for the next registry publish.
+on the Official MCP Registry (version `0.2.1`, status `active`) and listed on
+[Glama](https://glama.ai/mcp/servers/netscenery/markx). The published `0.2.1`
+record lists both the npm package `markx-mcp` and the OCI image.
 
 ## markx binary resolution
 

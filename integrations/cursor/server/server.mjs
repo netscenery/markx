@@ -45,7 +45,6 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 
 const SERVER_NAME = 'markx-mcp'
-const SERVER_VERSION = '0.2.0'
 const PROTOCOL_VERSION = '2025-03-26' // echoed back from the client's initialize
 
 const OUTPUT_MAX_BYTES = 20_000_000
@@ -65,6 +64,30 @@ const GOARCH = { x64: 'amd64', arm64: 'arm64', ia32: '386' }
  * integrations/dsh/scripts/build.sh emits).
  */
 const PACKAGE_DIR = dirname(fileURLToPath(import.meta.url))
+
+/**
+ * Report the npm package version on MCP initialize so the handshake cannot
+ * drift from package.json. Host-plugin copies of this file sit beside their
+ * own package.json and follow the same rule.
+ *
+ * @returns {string}
+ */
+function readServerVersion() {
+  const pkgPath = join(PACKAGE_DIR, 'package.json')
+  let pkg
+  try {
+    pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    throw new Error(`markx-mcp could not read version from ${pkgPath}: ${detail}`)
+  }
+  if (typeof pkg?.version !== 'string' || pkg.version.trim().length === 0) {
+    throw new Error(`markx-mcp package.json is missing a version field: ${pkgPath}`)
+  }
+  return pkg.version.trim()
+}
+
+const SERVER_VERSION = readServerVersion()
 
 /**
  * Locate the markx executable lazily, following the dsh plugin's rules.
