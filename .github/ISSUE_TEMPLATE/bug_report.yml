@@ -1,0 +1,81 @@
+name: Bug report
+description: Report a problem in the desktop app, CLI, MCP server, or a host plugin.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please fill in as much as you can. A short reproduction is more useful than a long guess.
+
+        Sample files for a quick check: [`examples/quickstart.md`](https://github.com/netscenery/markx/blob/main/examples/quickstart.md).
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where did this happen?
+      options:
+        - Desktop app
+        - CLI (`markx`)
+        - MCP server (`npx -y markx-mcp`)
+        - DeepSeek Harness plugin (`dsh-markx`)
+        - Cursor, Codex, ChatGPT, or another host plugin
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS Apple Silicon
+        - macOS Intel
+        - Windows
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: MarkX version
+      description: Release tag, desktop About version, or `npx -y markx-mcp` package version if you know it.
+      placeholder: v0.3.0
+    validations:
+      required: false
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what did you see instead?
+      placeholder: Opened examples/quickstart.md, clicked Export PDF, and the save dialog never appeared.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction steps
+      description: Step-by-step instructions. Include the file you opened if you can share it.
+      placeholder: |
+        1. Install the desktop app from the latest release
+        2. Open examples/quickstart.md
+        3. ...
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, screenshots, or sample Markdown
+      description: Paste diagnostics output, a screenshot, or a small Markdown snippet. Remove secrets before you paste.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and did not find the same report.
+          required: true
+        - label: If this is a macOS first-launch problem, I tried right-click → Open, Privacy & Security → Open Anyway, or `xattr -dr com.apple.quarantine`.
+          required: false

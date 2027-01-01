@@ -1,9 +1,23 @@
 # MarkX
 
+**English** | [简体中文](README.zh-CN.md)
+
 [![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-io.github.netscenery%2Fmarkx-0A7B83)](https://registry.modelcontextprotocol.io/)
 [![netscenery/markx MCP server](https://glama.ai/mcp/servers/netscenery/markx/badges/score.svg)](https://glama.ai/mcp/servers/netscenery/markx)
 
 MarkX has two core surfaces on one deterministic engine: Markdown in, a Mirror JSON document model out. AI is optional and is not part of the parser.
+
+## Try a sample
+
+Open [`examples/quickstart.md`](examples/quickstart.md) in the desktop app. It is a long spec with headings, tables, a code block, and Mermaid diagrams. The same document with optional section IDs is [`examples/quickstart.mx`](examples/quickstart.mx).
+
+To try the MCP server, start it in a clone of this repository and ask the client to outline the sample:
+
+```sh
+npx -y markx-mcp
+```
+
+Then call `markx_outline` with `path` set to `examples/quickstart.md`, and `markx_read` with one returned section id. More files are listed in [`examples/README.md`](examples/README.md).
 
 ## Desktop editor
 
@@ -12,10 +26,14 @@ MarkX is a structured cross-platform desktop Markdown editor for macOS, Windows,
 - Standard `.md` stays clean and portable; optional `.mx` files embed stable section IDs as `<!-- markx:sec:... -->` comments
 - 100% offline, without AI
 - Rendered and source editing
-- Live outline
+- Live outline, with collapse, expand, and jump-to-section
+- Section change view after the open file is reloaded from disk
+- Live reload when another tool writes the open file, keeping the current section in view and leaving unsaved local edits untouched until you choose to reload
+- Local section comments stored on this machine
 - Optional auto heading numbering that does not mutate source Markdown
 - Structural diagnostics for broken links, duplicate headings, unstable anchors, and hard-coded `"see section 3.2"` references
 - Impact preview before moving or deleting sections
+- Export to numbered Markdown, HTML, PDF, and Word (`.docx`)
 
 ![MarkX editor showing the outline and a document page](docs/images/editor-prd.png)
 
@@ -68,11 +86,24 @@ If a bundled binary is missing for the current OS/arch, the server falls back to
 
 Download an unsigned desktop package from the [latest release](https://github.com/netscenery/markx/releases/latest):
 
-- macOS: `MarkX-darwin-arm64.zip`
+- macOS Apple Silicon: `MarkX-darwin-arm64.zip`
+- macOS Intel: `MarkX-darwin-amd64.zip`
 - Windows: `MarkX-windows-amd64-installer.exe`
 - Linux: `MarkX-linux-amd64.tar.gz`
 
-These packages are built on GitHub-hosted runners. They are not Developer ID signed or notarized. On macOS, the first launch of the unsigned app needs an extra confirmation: right-click `MarkX.app` and choose **Open**, or allow it in **System Settings → Privacy & Security**. If macOS says the app is damaged, run `xattr -cr /Applications/MarkX.app`. On Windows, SmartScreen may ask you to confirm with More info → Run anyway. Linux needs GTK 3 and WebKit2GTK 4.1. Details are in [`desktop/README.md`](desktop/README.md).
+These packages are built on GitHub-hosted runners. They are not Developer ID signed or notarized, and they are not Authenticode signed on Windows. If a release does not yet list the Intel zip, build it with `desktop/scripts/desktop-build.sh darwin/amd64 <version>`.
+
+On macOS, unzip the archive, drag `MarkX.app` to Applications, then use one of these first-launch steps:
+
+1. Right-click `MarkX.app` and choose **Open**, then confirm **Open**.
+2. Or open **System Settings → Privacy & Security** and choose **Open Anyway**.
+3. Optional: if macOS still blocks the app, clear the quarantine attribute:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/MarkX.app
+```
+
+On Windows, SmartScreen may ask you to confirm with More info → Run anyway. Linux needs GTK 3 and WebKit2GTK 4.1. Packaging, first-launch, and the update plan are in [`desktop/README.md`](desktop/README.md).
 
 To rebuild the packages, push a `v*` tag or run the **Release desktop** workflow.
 
@@ -231,6 +262,7 @@ cmd/markx/            CLI
 desktop/              Desktop editor (Wails)
 packages/viewer/      React editor used by the desktop app
 integrations/         Host plugins (DeepSeek Harness, Codex, Cursor, Grok Build, Antigravity)
+examples/             Sample Markdown and .mx documents
 docs/                 Product requirements and design notes
 ```
 
@@ -317,8 +349,8 @@ MarkX is licensed under the Apache License 2.0. This covers the core engine, CLI
 
 ## Contributing
 
-Contributions are welcome under the Apache 2.0 license. Please open an issue before submitting large changes.
+Contributions are welcome under the Apache 2.0 license. Please open an issue before submitting large changes. Use the [bug report](.github/ISSUE_TEMPLATE/bug_report.yml) or [feature request](.github/ISSUE_TEMPLATE/feature_request.yml) templates so the report includes the surface, platform, and reproduction steps.
 
 ## Documentation
 
-See [docs/PRD.md](docs/PRD.md) for the product requirements document. Desktop packaging and first-open steps are in [desktop/README.md](desktop/README.md). Privacy and terms for the plugins are in [PRIVACY.md](PRIVACY.md) and [TERMS.md](TERMS.md).
+See [docs/PRD.md](docs/PRD.md) for the product requirements document. Sample files are in [examples/](examples/). Desktop packaging and first-open steps are in [desktop/README.md](desktop/README.md). Privacy and terms for the plugins are in [PRIVACY.md](PRIVACY.md) and [TERMS.md](TERMS.md). The Chinese overview is [README.zh-CN.md](README.zh-CN.md).

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: MarkX documentation
+    url: https://github.com/netscenery/markx#readme
+    about: Install steps, sample documents, and desktop first-launch notes.
+  - name: Desktop packaging and macOS first launch
+    url: https://github.com/netscenery/markx/blob/main/desktop/README.md
+    about: Download names, unsigned-app first launch, and local builds.

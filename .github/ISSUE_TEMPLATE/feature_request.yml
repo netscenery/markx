@@ -1,0 +1,51 @@
+name: Feature request
+description: Suggest an improvement to the viewer, editor, engine, or docs.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. MarkX is a structured Markdown viewer and editor plus a deterministic Go/MCP engine. Requests that keep standard `.md` portable are the easiest to evaluate.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Desktop viewer or editor
+        - Import or export
+        - CLI or MCP tools
+        - Host plugin
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the document, workflow, or host where the current behavior gets in the way.
+      placeholder: When I review a long spec, I want to ...
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: What should MarkX do? A small example is enough.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you tried
+      description: Other tools, workarounds, or MarkX commands you already use.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and did not find the same request.
+          required: true
