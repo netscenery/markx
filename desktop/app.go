@@ -16,8 +16,9 @@ import (
 const recentFileLimit = 10
 
 type App struct {
-	ctx    context.Context
-	recent []string
+	ctx     context.Context
+	recent  []string
+	watcher *diskWatcher
 }
 
 func NewApp() *App {
@@ -26,6 +27,35 @@ func NewApp() *App {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	a.ensureWatcher()
+}
+
+func (a *App) shutdown(context.Context) {
+	a.StopWatch()
+}
+
+func (a *App) ensureWatcher() {
+	if a.watcher == nil {
+		a.watcher = newDiskWatcher(watchInterval, watchDebounce, a.emitFileEvent)
+	}
+}
+
+func (a *App) emitFileEvent(event, path string) {
+	if a.ctx == nil {
+		return
+	}
+	runtime.EventsEmit(a.ctx, event, path)
+}
+
+func (a *App) WatchFile(path string) error {
+	a.ensureWatcher()
+	return a.watcher.Watch(path)
+}
+
+func (a *App) StopWatch() {
+	if a.watcher != nil {
+		a.watcher.Stop()
+	}
 }
 
 func (a *App) SetRecentFiles(paths []string) {
@@ -165,6 +195,9 @@ func (a *App) ApplyEdits(path, content, filename string, operations []core.EditO
 		if err := os.WriteFile(path, writeSource, 0644); err != nil {
 			return nil, err
 		}
+		if a.watcher != nil {
+			a.watcher.NoteWrite(path, writeSource)
+		}
 	}
 	return &EditResult{Mirror: draft.Mirror, Markdown: draft.Markdown, Diff: draft.Diff}, nil
 }
@@ -202,7 +235,11 @@ func (a *App) SaveMarkdown(path, content string) (*SaveResult, error) {
 			return nil, err
 		}
 	}
-	return writeExport(path, content)
+	result, err := writeExport(path, content)
+	if err == nil && a.watcher != nil {
+		a.watcher.NoteWrite(path, []byte(content))
+	}
+	return result, err
 }
 
 func (a *App) SaveExport(path, content, defaultFilename string) (*SaveResult, error) {

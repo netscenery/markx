@@ -51,7 +51,7 @@ export function MermaidBlock({ chart }: { chart: string }) {
     );
   }
   if (!svg) return null;
-  return <div ref={containerRef} className="my-4" dangerouslySetInnerHTML={{ __html: svg }} />;
+  return <div ref={containerRef} className="markx-mermaid my-4" dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
 export function MarkdownRenderer({ showHeadingNumbers = false }: { showHeadingNumbers?: boolean }) {

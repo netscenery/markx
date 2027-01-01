@@ -22,3 +22,7 @@ export function SaveFileDialog(arg1:string):Promise<string>;
 export function SaveMarkdown(arg1:string,arg2:string):Promise<main.SaveResult>;
 
 export function SetRecentFiles(arg1:Array<string>):Promise<void>;
+
+export function StopWatch():Promise<void>;
+
+export function WatchFile(arg1:string):Promise<void>;

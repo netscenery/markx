@@ -10,6 +10,9 @@ vi.mock('./api', () => ({
   getServerInfo: vi.fn(async () => ({ mode: 'server' })),
   parseContent: vi.fn(),
   saveMarkdown: vi.fn(),
+  parseFile: vi.fn(),
+  watchFile: vi.fn(),
+  stopWatch: vi.fn(),
 }));
 const mirror = {
   document: { path: 'test.md' },
@@ -173,4 +176,76 @@ it('ignores old parse results after a different document opens', async () => {
   });
   expect(hook.result.current.markdown).toBe('other document');
   expect(hook.result.current.filePath).toBe('other.md');
+});
+
+it('reloads a clean document from disk and records section changes', async () => {
+  const hook = await setup();
+  const previous = {
+    ...structuredClone(mirror),
+    sections: [
+      {
+        id: 'intro',
+        title: 'Intro',
+        title_norm: 'intro',
+        fingerprint: 'intro',
+        content_hash: 'old',
+        parent_id: '',
+        child_ids: [],
+        level: 1,
+        number: '1',
+      },
+    ],
+  } as unknown as MirrorJSON;
+  act(() => {
+    hook.result.current.loadMirror(previous, 'original', 'test.md');
+  });
+  const session = hook.result.current.documentSession;
+  vi.mocked(api.parseContent).mockImplementation(async (content) => ({
+    mirror: structuredClone(previous),
+    markdown: content,
+  }));
+  vi.mocked(api.parseFile).mockResolvedValueOnce({
+    mirror: {
+      ...structuredClone(previous),
+      sections: [
+        {
+          ...previous.sections[0],
+          content_hash: 'new',
+        },
+      ],
+    },
+    markdown: 'agent edit',
+  });
+  await act(async () => {
+    await hook.result.current.handleExternalFileEvent('test.md');
+  });
+  expect(hook.result.current.markdown).toBe('agent edit');
+  expect(hook.result.current.dirty).toBe(false);
+  expect(hook.result.current.externalReload.status).toBe('applied');
+  expect(hook.result.current.sectionChanges).toEqual([
+    expect.objectContaining({ id: 'intro', status: 'modified' }),
+  ]);
+  expect(hook.result.current.documentSession).toBe(session);
+});
+
+it('does not overwrite unsaved local edits when the file changes on disk', async () => {
+  const hook = await setup();
+  act(() => hook.result.current.setDraft('local draft'));
+  vi.mocked(api.parseFile).mockResolvedValueOnce({
+    mirror: structuredClone(mirror),
+    markdown: 'agent edit',
+  });
+  await act(async () => {
+    await hook.result.current.handleExternalFileEvent('test.md');
+  });
+  expect(hook.result.current.markdown).toBe('local draft');
+  expect(hook.result.current.dirty).toBe(true);
+  expect(hook.result.current.externalReload).toEqual({
+    status: 'pending',
+    path: 'test.md',
+    incoming: 'agent edit',
+  });
+  act(() => hook.result.current.keepLocalEdits());
+  expect(hook.result.current.markdown).toBe('local draft');
+  expect(hook.result.current.externalReload.status).toBe('idle');
 });
