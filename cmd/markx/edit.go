@@ -20,8 +20,14 @@ var (
 var editCmd = &cobra.Command{
 	Use:   "edit <file>",
 	Short: "Apply structured edits and produce draft Markdown",
-	Long:  "Apply MarkX Editing API operations to Markdown source. By default the draft Markdown is written to stdout.",
-	Args:  cobra.ExactArgs(1),
+	Long: `Apply MarkX Editing API operations to Markdown source. By default the draft Markdown is written to stdout.
+
+This command reads operations from a JSON file (--ops) and writes Markdown. For the compact JSON agent edit used by MCP integrations, run:
+
+  markx agent --op edit --path <file>
+
+with the operations JSON array on stdin. outline, read, links, and diagnostics are available as top-level commands that match markx agent --op.`,
+	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if editOpsPath == "" {
 			return fmt.Errorf("--ops is required")

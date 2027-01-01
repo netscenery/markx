@@ -7,10 +7,11 @@
  *   node scripts/smoke.mjs -- <command> [args...]
  */
 import { spawn } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { fileURLToPath } from 'node:url'
 
 const argv = process.argv.slice(2)
 const dash = argv.indexOf('--')
@@ -72,8 +73,15 @@ try {
       clientInfo: { name: 'markx-mcp-smoke', version: '0.0.0' },
     },
   })
-  if (initialized.id !== 1 || initialized.result?.serverInfo?.name !== 'markx-mcp') {
-    fail(`initialize failed: ${JSON.stringify(initialized)}`)
+  const expectedVersion = JSON.parse(
+    readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8'),
+  ).version
+  if (
+    initialized.id !== 1 ||
+    initialized.result?.serverInfo?.name !== 'markx-mcp' ||
+    initialized.result?.serverInfo?.version !== expectedVersion
+  ) {
+    fail(`initialize failed: ${JSON.stringify(initialized)} (want version ${expectedVersion})`)
   }
 
   child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`)

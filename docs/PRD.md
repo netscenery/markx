@@ -12,7 +12,7 @@ Core principles:
 
 > MarkX is a structured Markdown editor and document engine. It stays useful as a local viewer and editor, and as an MCP toolkit for section- and block-level reading and editing.
 
-> Source Markdown remains portable. MarkX does not require wikilinks or private syntax.
+> Source Markdown remains portable. Standard `.md` stays clean. MarkX also provides optional enhanced structured Markdown: `.mx` files embed stable section IDs as `<!-- markx:sec:... -->` comments. Writing that syntax is optional.
 
 ## 2. Problem
 
@@ -36,7 +36,7 @@ MarkX parses Markdown into a stable mirror structure that survives restarts and 
 3. Provide a read-only structured viewer based on Mirror JSON.
 4. Provide a competitive structured Markdown editor with clean rendering.
 5. Detect deterministic document issues such as duplicate headings, broken links, hard-coded section numbers, and unstable anchors.
-6. Keep source Markdown clean. Do not force users to write wikilinks or private syntax.
+6. Keep standard `.md` source clean and portable. Offer optional `.mx` syntax with `<!-- markx:sec:... -->` comments for stable section IDs. Writing that syntax is optional.
 7. Support internal section links, automatic heading numbering, and reference maintenance.
 8. Provide structured section and block-ID reading and editing through the CLI and MCP.
 9. Support multi-format import and export, including Markdown, numbered Markdown, HTML, PDF, and `.mx`.
@@ -654,7 +654,14 @@ markx parse docs/design.md --out .markx/documents/design.mirror.json
 markx inspect docs/design.md
 markx validate docs/design.md
 markx diff old.mirror.json new.mirror.json
+markx outline docs/design.md
+markx read docs/design.md --section sec_...
+markx links docs/design.md
+markx diagnostics docs/design.md
+markx edit docs/design.md --ops edits.json
 ```
+
+`outline`, `read`, `links`, and `diagnostics` emit the same compact JSON as `markx agent --op ...`. `markx edit` applies Editing API operations from a JSON file and writes draft Markdown. Compact JSON agent edits remain available as `markx agent --op edit --path <file>`.
 
 Future commands:
 
@@ -822,7 +829,7 @@ MarkX-specific test cases that verify structural output beyond HTML rendering:
 
 MarkX is a pure Apache-2.0 structured Markdown viewer and editor, and a deterministic Go/MCP engine. It has no built-in AI.
 
-The product focuses on clean rendering, structured section and block-ID reading and editing through MCP, diagnostics, and multi-format import and export. Source Markdown stays portable.
+The product focuses on clean rendering, structured section and block-ID reading and editing through MCP, diagnostics, and multi-format import and export. Standard `.md` stays portable. Optional `.mx` files may embed stable section IDs as `<!-- markx:sec:... -->` comments.
 
 Core belief:
 

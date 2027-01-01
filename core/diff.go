@@ -1,14 +1,14 @@
 package core
 
 type DiffResult struct {
-	SchemaVersion int              `json:"schema_version"`
-	OldDocument   DiffDocRef       `json:"old_document"`
-	NewDocument   DiffDocRef       `json:"new_document"`
-	Sections      []SectionChange  `json:"sections"`
-	Blocks        []BlockChange    `json:"blocks"`
-	Links         []LinkChange     `json:"links"`
-	Diagnostics   []DiagChange     `json:"diagnostics"`
-	Summary       DiffSummary      `json:"summary"`
+	SchemaVersion int             `json:"schema_version"`
+	OldDocument   DiffDocRef      `json:"old_document"`
+	NewDocument   DiffDocRef      `json:"new_document"`
+	Sections      []SectionChange `json:"sections"`
+	Blocks        []BlockChange   `json:"blocks"`
+	Links         []LinkChange    `json:"links"`
+	Diagnostics   []DiagChange    `json:"diagnostics"`
+	Summary       DiffSummary     `json:"summary"`
 }
 
 type DiffDocRef struct {
@@ -18,11 +18,11 @@ type DiffDocRef struct {
 }
 
 type SectionChange struct {
-	ID      string         `json:"id"`
-	Status  string         `json:"status"`
-	Changes []string       `json:"changes,omitempty"`
-	Old     *SectionSnap   `json:"old,omitempty"`
-	New     *SectionSnap   `json:"new,omitempty"`
+	ID      string       `json:"id"`
+	Status  string       `json:"status"`
+	Changes []string     `json:"changes,omitempty"`
+	Old     *SectionSnap `json:"old,omitempty"`
+	New     *SectionSnap `json:"new,omitempty"`
 }
 
 type SectionSnap struct {
@@ -58,14 +58,14 @@ type DiagChange struct {
 }
 
 type DiffSummary struct {
-	SectionsAdded     int `json:"sections_added"`
-	SectionsRemoved   int `json:"sections_removed"`
-	SectionsChanged   int `json:"sections_changed"`
-	BlocksAdded       int `json:"blocks_added"`
-	BlocksRemoved     int `json:"blocks_removed"`
-	BlocksModified    int `json:"blocks_modified"`
-	LinksBroken       int `json:"links_broken"`
-	DiagnosticsNew    int `json:"diagnostics_new"`
+	SectionsAdded       int `json:"sections_added"`
+	SectionsRemoved     int `json:"sections_removed"`
+	SectionsChanged     int `json:"sections_changed"`
+	BlocksAdded         int `json:"blocks_added"`
+	BlocksRemoved       int `json:"blocks_removed"`
+	BlocksModified      int `json:"blocks_modified"`
+	LinksBroken         int `json:"links_broken"`
+	DiagnosticsNew      int `json:"diagnostics_new"`
 	DiagnosticsResolved int `json:"diagnostics_resolved"`
 }
 

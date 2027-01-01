@@ -1,6 +1,6 @@
 {
   "name": "markx-mcp",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "description": "MarkX structured-Markdown MCP server (shipped with the Antigravity plugin; source of truth: integrations/mcp-server).",
   "type": "module",
   "main": "server.mjs",

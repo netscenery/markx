@@ -12,7 +12,7 @@ Get the packages from the [latest GitHub release](https://github.com/netscenery/
 
 ### macOS
 
-Unzip the archive and drag `MarkX.app` to Applications. If Gatekeeper blocks the first launch, right-click the app and choose **Open**, or allow it in **System Settings → Privacy & Security**. If macOS says the app is damaged, clear the quarantine attribute:
+Unzip the archive and drag `MarkX.app` to Applications. The package is unsigned, so the first launch needs an extra confirmation: right-click `MarkX.app` and choose **Open**, or allow it in **System Settings → Privacy & Security**. If macOS says the app is damaged, clear the quarantine attribute:
 
 ```sh
 xattr -cr /Applications/MarkX.app
