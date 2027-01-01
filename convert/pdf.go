@@ -71,7 +71,7 @@ func (w *pdfDoc) prepareFonts() {
 	}
 	font, err := loadUnicodeFont(needed)
 	if err != nil {
-		w.diags = append(w.diags, warn(DiagFontDegraded, "Unicode/CJK text needs a system TrueType font; missing glyphs are replaced", w.doc.Path))
+		w.diags = append(w.diags, warn(DiagFontDegraded, "Unicode/CJK text needs a system OpenType or TrueType font; missing glyphs are replaced", w.doc.Path))
 		return
 	}
 	w.unicode = font
@@ -605,7 +605,7 @@ func (w *pdfDoc) pageContent(ops []pdfOp, fontIDs map[string]int, imageIDs []int
 		case "text":
 			fmt.Fprintf(&b, "BT /%s %.2f Tf 1 0 0 1 %.2f %.2f Tm ", op.font, op.size, op.x, op.y)
 			if w.useUni && w.unicode != nil {
-				b.WriteString(pdfHexGlyphs(op.text, w.unicode))
+				b.WriteString(pdfHexCIDs(op.text, w.unicode))
 				b.WriteString(" Tj ET\n")
 			} else {
 				fmt.Fprintf(&b, "(%s) Tj ET\n", pdfEscape(op.text))
@@ -628,24 +628,51 @@ func (w *pdfDoc) pageContent(ops []pdfOp, fontIDs map[string]int, imageIDs []int
 
 func (w *pdfDoc) embedUnicodeFont(add func([]byte) int) int {
 	font := w.unicode
-	fileID := add(streamObject(font.data))
 	ascent := int(float64(font.ascent) * 1000 / float64(font.unitsPerEm))
 	descent := int(float64(font.descent) * 1000 / float64(font.unitsPerEm))
-	descriptor := fmt.Sprintf("<< /Type /FontDescriptor /FontName /MarkXUnicode /Flags 32 /FontBBox [-200 %d 1200 %d] /ItalicAngle 0 /Ascent %d /Descent %d /CapHeight %d /StemV 80 /FontFile2 %d 0 R >>",
-		descent, ascent, ascent, descent, ascent, fileID)
+	scale := 1000.0 / float64(font.unitsPerEm)
+	bbox := [4]int{
+		int(float64(font.bbox[0]) * scale),
+		int(float64(font.bbox[1]) * scale),
+		int(float64(font.bbox[2]) * scale),
+		int(float64(font.bbox[3]) * scale),
+	}
+	if bbox == [4]int{} {
+		bbox = [4]int{-200, descent, 1200, ascent}
+	}
+
+	var fileID int
+	var descriptor string
+	if font.cff {
+		fileID = add(streamObjectExtra(font.data, "/Subtype /OpenType"))
+		descriptor = fmt.Sprintf("<< /Type /FontDescriptor /FontName /MarkXUnicode /Flags 4 /FontBBox [%d %d %d %d] /ItalicAngle 0 /Ascent %d /Descent %d /CapHeight %d /StemV 80 /FontFile3 %d 0 R >>",
+			bbox[0], bbox[1], bbox[2], bbox[3], ascent, descent, ascent, fileID)
+	} else {
+		fileID = add(streamObject(font.data))
+		descriptor = fmt.Sprintf("<< /Type /FontDescriptor /FontName /MarkXUnicode /Flags 32 /FontBBox [%d %d %d %d] /ItalicAngle 0 /Ascent %d /Descent %d /CapHeight %d /StemV 80 /FontFile2 %d 0 R >>",
+			bbox[0], bbox[1], bbox[2], bbox[3], ascent, descent, ascent, fileID)
+	}
 	descID := add([]byte(descriptor))
 
+	advances := font.cidAdvances()
 	var widths strings.Builder
 	widths.WriteString("[")
-	for i, adv := range font.advances {
+	for i, adv := range advances {
 		if i > 0 {
 			widths.WriteByte(' ')
 		}
 		fmt.Fprintf(&widths, "%d", int(float64(adv)*1000/float64(font.unitsPerEm)))
 	}
 	widths.WriteString("]")
-	cid := fmt.Sprintf("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /MarkXUnicode /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor %d 0 R /DW 1000 /W [0 %s] /CIDToGIDMap /Identity >>",
-		descID, widths.String())
+
+	var cid string
+	if font.cff {
+		cid = fmt.Sprintf("<< /Type /Font /Subtype /CIDFontType0 /BaseFont /MarkXUnicode /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor %d 0 R /DW 1000 /W [0 %s] >>",
+			descID, widths.String())
+	} else {
+		cid = fmt.Sprintf("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /MarkXUnicode /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor %d 0 R /DW 1000 /W [0 %s] /CIDToGIDMap /Identity >>",
+			descID, widths.String())
+	}
 	cidID := add([]byte(cid))
 	toUniID := add(streamObject([]byte(toUnicodeCMap(font))))
 	type0 := fmt.Sprintf("<< /Type /Font /Subtype /Type0 /BaseFont /MarkXUnicode /Encoding /Identity-H /DescendantFonts [%d 0 R] /ToUnicode %d 0 R >>", cidID, toUniID)
@@ -662,11 +689,12 @@ func toUnicodeCMap(font *pdfFont) string {
 	var pairs []pair
 	seen := map[uint16]bool{}
 	for r, gid := range font.cmap {
-		if seen[gid] {
+		cid := font.cidForGID(gid)
+		if seen[cid] {
 			continue
 		}
-		seen[gid] = true
-		pairs = append(pairs, pair{gid: gid, r: r})
+		seen[cid] = true
+		pairs = append(pairs, pair{gid: cid, r: r})
 	}
 	for i := 0; i < len(pairs); i += 100 {
 		end := i + 100
@@ -690,15 +718,15 @@ func toUnicodeCMap(font *pdfFont) string {
 	return b.String()
 }
 
-func pdfHexGlyphs(text string, font *pdfFont) string {
+func pdfHexCIDs(text string, font *pdfFont) string {
 	var b strings.Builder
 	b.WriteByte('<')
 	for _, r := range text {
-		g := font.glyph(r)
-		if g == 0 && r != 0 {
-			g = font.glyph('?')
+		cid := font.cid(r)
+		if cid == 0 && r != 0 {
+			cid = font.cid('?')
 		}
-		fmt.Fprintf(&b, "%04X", g)
+		fmt.Fprintf(&b, "%04X", cid)
 	}
 	b.WriteByte('>')
 	return b.String()
@@ -735,12 +763,16 @@ func streamObjectRaw(data []byte) []byte {
 }
 
 func streamObject(data []byte) []byte {
+	return streamObjectExtra(data, "")
+}
+
+func streamObjectExtra(data []byte, extra string) []byte {
 	var compressed bytes.Buffer
 	zw := zlib.NewWriter(&compressed)
 	_, _ = zw.Write(data)
 	_ = zw.Close()
 	payload := compressed.Bytes()
-	header := fmt.Sprintf("<< /Length %d /Filter /FlateDecode >>\nstream\n", len(payload))
+	header := fmt.Sprintf("<< /Length %d /Filter /FlateDecode %s >>\nstream\n", len(payload), extra)
 	out := append([]byte(header), payload...)
 	out = append(out, []byte("\nendstream")...)
 	return out
