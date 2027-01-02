@@ -354,3 +354,7 @@ Contributions are welcome under the Apache 2.0 license. Please open an issue bef
 ## Documentation
 
 See [docs/PRD.md](docs/PRD.md) for the product requirements document. Sample files are in [examples/](examples/). Desktop packaging and first-open steps are in [desktop/README.md](desktop/README.md). Privacy and terms for the plugins are in [PRIVACY.md](PRIVACY.md) and [TERMS.md](TERMS.md). The Chinese overview is [README.zh-CN.md](README.zh-CN.md).
+
+## Listed on
+
+[![MarkX MCP server](https://mcprush.com/badge/markx-mcp/card.svg)](https://mcprush.com/to/markx-mcp?ref=badge)
